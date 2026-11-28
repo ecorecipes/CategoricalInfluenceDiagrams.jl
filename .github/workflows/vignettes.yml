@@ -12,42 +12,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: CategoricalInfluenceDiagrams.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/CategoricalBayesianNetworks.jl
-          path: CategoricalBayesianNetworks.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/InfluenceDiagrams.jl
-          path: InfluenceDiagrams.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/BayesianNetworkInference.jl
-          path: BayesianNetworkInference.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/BayesianNetworks.jl
-          path: BayesianNetworks.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/BayesianNetworkFormats.jl
-          path: BayesianNetworkFormats.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/MarkovCategories.jl
-          path: MarkovCategories.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/FiniteKernels.jl
-          path: FiniteKernels.jl
-      # Vignette 02 composes a decision with the model zoo's reference habitat network.
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/EcologicalBayesianNetworks.jl
-          path: EcologicalBayesianNetworks.jl
       - uses: julia-actions/setup-julia@v2
         with:
-          version: '1.12'
+          version: '1.13'
       - uses: julia-actions/cache@v2
         with:
           cache-compiled: 'true'

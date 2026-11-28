@@ -181,7 +181,7 @@ Pkg.add(url="https://github.com/ecorecipes/CategoricalBayesianNetworks.jl")
 Pkg.add(url="https://github.com/ecorecipes/CategoricalInfluenceDiagrams.jl")
 ```
 
-Requires Julia ≥ 1.12.
+Requires Julia ≥ 1.13.
 
 ## Quick Start
 
