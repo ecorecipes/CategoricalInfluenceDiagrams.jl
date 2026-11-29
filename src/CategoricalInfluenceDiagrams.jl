@@ -37,6 +37,14 @@ Catlab-free (ADR 0009), the open-system machinery of the categorical layer.
     [`export_reward_certificate`](@ref) writes a diagram, a strategy and the reward kernel
     `interpret` computed for it as an `OpenInfluence.RewardCertificate/v1` record, which
     the Lean checker in `proofs/` reads.
+  - **Stratification** (`src/stratification.jl`): genuine 9-sort Catlab pullback
+    stratification over [`SchInfluenceDiagramStruct`](@ref)
+    ([`InfluenceDiagramStruct`](@ref), [`unlabel_influence_diagram`](@ref),
+    [`TypedInfluenceDiagram`](@ref), [`id_type_net`](@ref),
+    [`typed_influence_diagram`](@ref), [`stratum_influence_diagram`](@ref),
+    [`StratifiedInfluenceDiagram`](@ref), `stratify`, `stratify_with_witness`),
+    additive utility lifting ([`lift_utilities`](@ref)), and stochastic kernel lifting
+    (`lift_kernels`).
 
 Every exported name of `CategoricalBayesianNetworks` and `InfluenceDiagrams` is re-exported,
 so `using CategoricalInfluenceDiagrams` is a superset of using both.
@@ -47,10 +55,12 @@ module CategoricalInfluenceDiagrams
 
 using Catlab.CategoricalAlgebra: StructuredCospan, StructuredMulticospan,
                                  StructuredCospanOb, OpenACSetTypes, OpenACSetLeg, left,
-                                 right, force, components, infer_acset_cat, pushout,
-                                 Cospan, coproduct, copair, ACSetTransformation
+                                 right, force, components, is_natural, infer_acset_cat,
+                                 pushout, pullback, Cospan, coproduct, copair,
+                                 ACSetTransformation
 using Catlab.WiringDiagrams: UndirectedWiringDiagram, nboxes, boxes, ports, junction
 using ACSets
+using ACSets: BasicSchema, add_parts!
 using Dates: DateTime, now
 using BayesianNetworks
 using BayesianNetworks: AbstractVariableSpace, BayesNetUntyped, VariableSpace,
@@ -78,7 +88,12 @@ using CategoricalBayesianNetworks: OpenBayesNetCospan, _foot, _leg, _leg_mismatc
                                    _leg_is_natural, _variable_component, _state_component,
                                    _require_attributes, _with_unset_refs_held,
                                    _interface_difference, _variable_difference,
-                                   _junction_name, _junction_suffix
+                                   _junction_name, _junction_suffix, _comp_vec,
+                                   _resolve_edge_type_id, _default_type_var,
+                                   _lookup_edge_override, _singleton_types,
+                                   _strat_var_name, _strat_mech_name, _strat_ref,
+                                   _lift_foot_ids, _fresh_shared_node_name, _lift_kernels,
+                                   _extract_model_kernels
 
 import Catlab.Theories: compose, otimes, munit, dom, codom, id, ⋅, ⊗
 import Catlab.CategoricalAlgebra: apex, legs, feet
@@ -88,7 +103,7 @@ import InfluenceDiagrams: optimize
 import CategoricalBayesianNetworks: Open, OpenBayesNet, outputs, input_space, output_space,
                                     input_variables, output_variables, left_leg, right_leg,
                                     glue, interface_matches, validate_composition, _acsets,
-                                    interpret
+                                    interpret, stratify, stratify_with_witness, lift_kernels
 
 # Re-exported names of the two parent packages, so that `using CategoricalInfluenceDiagrams`
 # is a superset of `using CategoricalBayesianNetworks` and `using InfluenceDiagrams`. The two
@@ -122,6 +137,10 @@ export component_contexts, regrets, is_equilibrium, best_response_dynamics, poli
 # certificates.jl
 export export_reward_certificate, export_composition_certificate, export_tensor_certificate,
        export_colimit_certificate
+# stratification.jl
+export SchInfluenceDiagramStruct, InfluenceDiagramStruct, unlabel_influence_diagram,
+       TypedInfluenceDiagram, id_type_net, typed_influence_diagram,
+       stratum_influence_diagram, StratifiedInfluenceDiagram, lift_utilities
 
 include("errors.jl")
 include("open.jl")
@@ -130,5 +149,6 @@ include("semantics.jl")
 include("optimization.jl")
 include("games.jl")
 include("certificates.jl")
+include("stratification.jl")
 
 end # module
