@@ -51,6 +51,7 @@ using Catlab.CategoricalAlgebra: StructuredCospan, StructuredMulticospan,
                                  Cospan, coproduct, copair, ACSetTransformation
 using Catlab.WiringDiagrams: UndirectedWiringDiagram, nboxes, boxes, ports, junction
 using ACSets
+using Dates: DateTime, now
 using BayesianNetworks
 using BayesianNetworks: AbstractVariableSpace, BayesNetUntyped, VariableSpace,
                         VariableSpaceUntyped, BayesNetError, InterfaceError,
@@ -82,7 +83,7 @@ using CategoricalBayesianNetworks: OpenBayesNetCospan, _foot, _leg, _leg_mismatc
 import Catlab.Theories: compose, otimes, munit, dom, codom, id, ⋅, ⊗
 import Catlab.CategoricalAlgebra: apex, legs, feet
 import Catlab.WiringDiagrams: oapply
-import BayesianNetworks: validate, validation_errors, inputs, kernel
+import BayesianNetworks: validate, validation_errors, inputs, kernel, history
 import InfluenceDiagrams: optimize
 import CategoricalBayesianNetworks: Open, OpenBayesNet, outputs, input_space, output_space,
                                     input_variables, output_variables, left_leg, right_leg,
@@ -107,7 +108,8 @@ export OpenInfluenceDiagramError, ObservabilityMismatchError, DiagramInterfaceEr
 export InfluenceDiagramCospanObUntyped, InfluenceDiagramCospanUntyped,
        InfluenceDiagramCospanOb, InfluenceDiagramCospan, OpenInfluenceDiagramOb,
        OpenInfluenceDiagram, OBSERVABILITY, structured_cospan, observability,
-       input_observability, output_observability, observed_inputs, observed_outputs
+       input_observability, output_observability, observed_inputs, observed_outputs,
+       IDEvent, derivation_card
 # semantics.jl
 export RewardKernel, reward, reward_matrix, identity_reward_kernel, copy_reward_kernel,
        discard_reward_kernel, swap_reward_kernel, merge_strategies

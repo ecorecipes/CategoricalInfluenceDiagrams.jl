@@ -114,13 +114,73 @@ The [`OBSERVABILITY`](@ref) flags of the interface `X`, in interface order.
 observability(X::OpenInfluenceDiagramOb) = X.observability
 
 """
+    IDEvent(kind, target, inputs, witness, note, time)
+    IDEvent(kind, target, inputs = Symbol[]; witness = nothing, note = "", time = now())
+
+One immutable provenance entry in the rewrite and composition history of an
+[`OpenInfluenceDiagram`](@ref), following SPEC §49 (`BayesianNetworks.ModelEvent`).
+
+`kind` names the operation (`:open`, `:embed`, `:compose`, `:glue`, `:otimes`, `:oapply`,
+`:id`, …), `target` names the primary target or role, `inputs` lists the relevant interface
+or participant names, `witness` carries an optional structural summary (for example counts
+of variables, mechanisms, decisions and utilities together with shared interface names),
+`note` holds free text and `time` records the wall-clock timestamp.
+
+`time` is deliberately excluded from `==` and `hash` (SPEC §49: provenance must not alter
+mathematical equality), so two events produced by the same operation compare equal however
+far apart they ran.
+"""
+struct IDEvent
+    kind::Symbol
+    target::Symbol
+    inputs::Vector{Symbol}
+    witness::Any
+    note::String
+    time::DateTime
+end
+
+function IDEvent(kind::Symbol, target::Symbol,
+                 inputs::AbstractVector{Symbol}=Symbol[]; witness=nothing,
+                 note::AbstractString="", time::DateTime=now())
+    return IDEvent(kind, target, collect(Symbol, inputs), witness, String(note), time)
+end
+
+# Every field except wall-clock `time`, matching BayesianNetworks.ModelEvent (SPEC §49).
+const _ID_EVENT_VALUE_FIELDS = (:kind, :target, :inputs, :witness, :note)
+
+function Base.:(==)(a::IDEvent, b::IDEvent)
+    return all(getfield(a, f) == getfield(b, f) for f in _ID_EVENT_VALUE_FIELDS)
+end
+
+function Base.hash(e::IDEvent, h::UInt)
+    h = hash(:IDEvent, h)
+    for f in _ID_EVENT_VALUE_FIELDS
+        h = hash(getfield(e, f), h)
+    end
+    return h
+end
+
+function Base.show(io::IO, e::IDEvent)
+    print(io, "IDEvent(:", e.kind, ", :", e.target)
+    isempty(e.inputs) || print(io, ", ", e.inputs)
+    isempty(e.note) || print(io, "; note=", repr(e.note))
+    return print(io, ")")
+end
+
+function _diagram_summary(id::AbstractInfluenceDiagram)
+    return (variables=nparts(id, :Variable), mechanisms=nparts(id, :Mechanism),
+            decisions=nparts(id, :Decision), utilities=nparts(id, :Utility))
+end
+
+"""
     OpenInfluenceDiagram
 
 An open influence diagram (ADR 0018, decision 2): a Catlab structured cospan
 ([`InfluenceDiagramCospan`](@ref)) whose apex is an `InfluenceDiagram` and whose two feet
 are `VariableSpace`s, together with an [`OBSERVABILITY`](@ref) flag for every variable of
-each foot. Build one with [`Open`](@ref Open(::InfluenceDiagram)), or embed an
-`OpenBayesNet` with `OpenInfluenceDiagram(o::OpenBayesNet)`; combine with
+each foot and an immutable provenance [`history`](@ref) of [`IDEvent`](@ref)s. Build one
+with [`Open`](@ref Open(::InfluenceDiagram)), or embed an `OpenBayesNet` with
+`OpenInfluenceDiagram(o::OpenBayesNet)` or `Open(o::OpenBayesNet)`; combine with
 [`compose`](@ref compose(::OpenInfluenceDiagram, ::OpenInfluenceDiagram)),
 [`glue`](@ref glue(::OpenInfluenceDiagram, ::OpenInfluenceDiagram)),
 [`otimes`](@ref otimes(::OpenInfluenceDiagram, ::OpenInfluenceDiagram)) and
@@ -128,26 +188,32 @@ each foot. Build one with [`Open`](@ref Open(::InfluenceDiagram)), or embed an
 Inspect with `apex`, `legs`, `feet`, `dom`, `codom`, `inputs`, `outputs`, `input_space`,
 `output_space`, `input_variables`, `output_variables`, `left_leg`, `right_leg`,
 [`input_observability`](@ref), [`output_observability`](@ref), [`observed_inputs`](@ref),
-[`observed_outputs`](@ref) and [`structured_cospan`](@ref).
+[`observed_outputs`](@ref), [`structured_cospan`](@ref), [`history`](@ref) and
+[`derivation_card`](@ref).
 
 Only variables cross the boundary: decisions and utilities stay inside their component.
+Equality (`==`) and `hash` compare only the mathematical structure (cospan and
+observability flags), never the provenance `history`.
 
 The inner constructor `OpenInfluenceDiagram(cospan, input_observability,
-output_observability)` checks only that there is one flag per foot variable and that each
-is `:observed` or `:hidden` (`ArgumentError` otherwise); it does not check the
-typed-interface rule, which [`validate`](@ref validate(::OpenInfluenceDiagram)) does.
+output_observability, history = IDEvent[])` checks only that there is one flag per foot
+variable and that each is `:observed` or `:hidden` (`ArgumentError` otherwise); it does not
+check the typed-interface rule, which [`validate`](@ref validate(::OpenInfluenceDiagram))
+does.
 """
 struct OpenInfluenceDiagram{C<:_IDCospan}
     cospan::C
     input_observability::Vector{Symbol}
     output_observability::Vector{Symbol}
+    history::Vector{IDEvent}
     function OpenInfluenceDiagram(cospan::C, input_observability::AbstractVector{Symbol},
-                                  output_observability::AbstractVector{Symbol}) where {C<:_IDCospan}
+                                  output_observability::AbstractVector{Symbol},
+                                  history::AbstractVector{IDEvent}=IDEvent[]) where {C<:_IDCospan}
         fin, fout = feet(cospan)
         _check_flags(input_observability, nparts(fin, :Variable), "input")
         _check_flags(output_observability, nparts(fout, :Variable), "output")
         return new{C}(cospan, collect(Symbol, input_observability),
-                      collect(Symbol, output_observability))
+                      collect(Symbol, output_observability), collect(IDEvent, history))
     end
 end
 
@@ -251,7 +317,15 @@ function Open(id::InfluenceDiagram; inputs::AbstractVector{Symbol}=Symbol[],
     in_flags, out_flags = _observed_flags(observed, inputs, outputs)
     in_ids = [variable_id(id, n) for n in inputs]
     out_ids = [variable_id(id, n) for n in outputs]
-    o = OpenInfluenceDiagram(_cospan(id, in_ids, out_ids), in_flags, out_flags)
+    in_names = collect(Symbol, inputs)
+    out_names = collect(Symbol, outputs)
+    obs_in = Symbol[n for (n, f) in zip(in_names, in_flags) if f === :observed]
+    obs_out = Symbol[n for (n, f) in zip(out_names, out_flags) if f === :observed]
+    ev = IDEvent(:open, :diagram, in_names;
+                 witness=merge(_diagram_summary(id),
+                               (inputs=in_names, outputs=out_names, observed_inputs=obs_in,
+                                observed_outputs=obs_out)))
+    o = OpenInfluenceDiagram(_cospan(id, in_ids, out_ids), in_flags, out_flags, [ev])
     validate && _validate_open(o)
     return o
 end
@@ -405,6 +479,100 @@ function observed_outputs(o::OpenInfluenceDiagram)
     return [n for (n, f) in zip(outputs(o), o.output_observability) if f === :observed]
 end
 
+"""
+    history(o::OpenInfluenceDiagram) -> Vector{IDEvent}
+
+The immutable provenance history of operations (`:open`, `:embed`, `:compose`, `:glue`,
+`:otimes`, `:oapply`, `:id`, …) that produced `o`, oldest first. See [`IDEvent`](@ref).
+"""
+history(o::OpenInfluenceDiagram) = copy(o.history)
+
+function _format_witness(w)
+    w === nothing && return ""
+    w isa NamedTuple && return join(["$k=$(repr(v))" for (k, v) in pairs(w)], ", ")
+    return string(w)
+end
+
+"""
+    derivation_card(io::IO, o::OpenInfluenceDiagram; title = "Open influence diagram") -> Nothing
+    derivation_card(o::OpenInfluenceDiagram; title = "Open influence diagram") -> String
+
+Render a Markdown audit summary of the open influence diagram `o`: its structural counts,
+its input and output interfaces with [`OBSERVABILITY`](@ref) flags and states, and its
+immutable provenance [`history`](@ref) of [`IDEvent`](@ref)s.
+"""
+function derivation_card(io::IO, o::OpenInfluenceDiagram;
+                         title::AbstractString="Open influence diagram")
+    id = apex(o)
+    println(io, "# Derivation card: ", title)
+    println(io)
+    println(io, "## Structure")
+    println(io)
+    println(io, "- Variables (", nparts(id, :Variable), "): ",
+            isempty(variable_names(id)) ? "*none*" :
+            join(string.("`", variable_names(id), "`"), ", "))
+    println(io, "- Mechanisms (", nparts(id, :Mechanism), "): ",
+            isempty(mechanism_names(id)) ? "*none*" :
+            join(string.("`", mechanism_names(id), "`"), ", "))
+    println(io, "- Decisions (", nparts(id, :Decision), "): ",
+            isempty(decision_names(id)) ? "*none*" :
+            join(string.("`", decision_names(id), "`"), ", "))
+    println(io, "- Utilities (", nparts(id, :Utility), "): ",
+            isempty(utility_names(id)) ? "*none*" :
+            join(string.("`", utility_names(id), "`"), ", "))
+    println(io)
+    println(io, "## Interfaces and observability")
+    println(io)
+    println(io, "### Inputs")
+    println(io)
+    in_sp = input_space(o)
+    if nparts(in_sp, :Variable) == 0
+        println(io, "*None.*")
+    else
+        println(io, "| Variable | Observability | States |")
+        println(io, "|---|---|---|")
+        for (i, v) in enumerate(parts(in_sp, :Variable))
+            println(io, "| `", variable_name(in_sp, v), "` | `", o.input_observability[i],
+                    "` | ", join(states(in_sp, v), ", "), " |")
+        end
+    end
+    println(io)
+    println(io, "### Outputs")
+    println(io)
+    out_sp = output_space(o)
+    if nparts(out_sp, :Variable) == 0
+        println(io, "*None.*")
+    else
+        println(io, "| Variable | Observability | States |")
+        println(io, "|---|---|---|")
+        for (i, v) in enumerate(parts(out_sp, :Variable))
+            println(io, "| `", variable_name(out_sp, v), "` | `", o.output_observability[i],
+                    "` | ", join(states(out_sp, v), ", "), " |")
+        end
+    end
+    println(io)
+    println(io, "## Derivation history")
+    println(io)
+    if isempty(o.history)
+        println(io, "*No recorded events.*")
+    else
+        println(io, "| Step | When | Kind | Target | Inputs | Witness | Note |")
+        println(io, "|---|---|---|---|---|---|---|")
+        for (step, e) in enumerate(o.history)
+            in_str = isempty(e.inputs) ? "" : join(string.("`", e.inputs, "`"), ", ")
+            println(io, "| ", step, " | ", e.time, " | `", e.kind, "` | `", e.target,
+                    "` | ", in_str, " | ", _format_witness(e.witness), " | ",
+                    isempty(e.note) ? "" : e.note, " |")
+        end
+    end
+    return nothing
+end
+
+function derivation_card(o::OpenInfluenceDiagram;
+                         title::AbstractString="Open influence diagram")
+    return sprint(io -> derivation_card(io, o; title=title))
+end
+
 function Base.show(io::IO, o::OpenInfluenceDiagram)
     id = apex(o)
     flagged(ns, fs) = [f === :observed ? Symbol(n, "!") : n for (n, f) in zip(ns, fs)]
@@ -426,21 +594,31 @@ end
 
 """
     OpenInfluenceDiagram(o::OpenBayesNet; validate = true) -> OpenInfluenceDiagram
+    Open(o::OpenBayesNet; validate = true) -> OpenInfluenceDiagram
 
 The open Bayesian network `o` as an open influence diagram with no decisions and no
 utilities, and with every interface variable `:hidden` (ADR 0018, Consequences). The apex
 is `InfluenceDiagram(apex(o))`, whose parts keep their ids, and the feet are those of `o`.
 `OpenBayesNet` of the result gives back `o`. With `validate = true` the typed-interface rule
-is checked.
+is checked. An `:embed` [`IDEvent`](@ref) is recorded in [`history`](@ref).
 """
 function OpenInfluenceDiagram(o::OpenBayesNetCospan; validate::Bool=true)
     id = InfluenceDiagram(apex(o))
     fin, fout = feet(o)
+    in_names = variable_names(fin)
+    out_names = variable_names(fout)
     c = InfluenceDiagramCospan(id, _copy_leg(left(o), fin), _copy_leg(right(o), fout))
+    ev = IDEvent(:embed, :open_bayesnet, in_names;
+                 witness=merge(_diagram_summary(id),
+                               (inputs=in_names, outputs=out_names)))
     d = OpenInfluenceDiagram(c, fill(:hidden, nparts(fin, :Variable)),
-                             fill(:hidden, nparts(fout, :Variable)))
+                             fill(:hidden, nparts(fout, :Variable)), [ev])
     validate && _validate_open(d)
     return d
+end
+
+function Open(o::OpenBayesNetCospan; validate::Bool=true)
+    return OpenInfluenceDiagram(o; validate=validate)
 end
 
 """

@@ -244,7 +244,12 @@ function _compose_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
         cospan = Cospan(P, compose[cat](left(a), ia), compose[cat](right(b), ib))
         return force(_IDCospan(cospan, dom(a), codom(b)))
     end
-    o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability)
+    shared = outputs(A)
+    ev = IDEvent(:compose, :composite, shared;
+                 witness=merge(_diagram_summary(apex(C)),
+                               (shared=shared, inputs=inputs(A), outputs=outputs(B))))
+    hist = vcat(A.history, B.history, [ev])
+    o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability, hist)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
     _validate_composite(o, (A, B), cocone_legs; no_forgetting=no_forgetting)
     return o, cocone_legs
@@ -354,14 +359,23 @@ function _glue_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
     end
     B′ = apB === apex(B) ? B :
          OpenInfluenceDiagram(_cospan(apB, input_variables(B), output_variables(B)),
-                              B.input_observability, B.output_observability)
+                              B.input_observability, B.output_observability, B.history)
     keep_a = setdiff(eachindex(outA), ia)
     keep_b = setdiff(eachindex(inB), ib)
     in_ids = vcat(mapA[input_variables(A)], mapB[VB_in[keep_b]])
     out_ids = vcat(mapA[VA_out[keep_a]], mapB[output_variables(B)])
+    glued_names = Symbol[first(p) for p in along]
+    along_pairs = Pair{Symbol,Symbol}[Pair(first(p), last(p)) for p in along]
+    in_names = Symbol[variable_name(P, v) for v in in_ids]
+    out_names = Symbol[variable_name(P, v) for v in out_ids]
+    ev = IDEvent(:glue, :composite, glued_names;
+                 witness=merge(_diagram_summary(P),
+                               (along=along_pairs, inputs=in_names, outputs=out_names)))
+    hist = vcat(A.history, B.history, [ev])
     o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids),
                              vcat(A.input_observability, B.input_observability[keep_b]),
-                             vcat(A.output_observability[keep_a], B.output_observability))
+                             vcat(A.output_observability[keep_a], B.output_observability),
+                             hist)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
     _validate_composite(o, (A, B′), cocone_legs; no_forgetting=no_forgetting)
     return o, cocone_legs, [A, B′]
@@ -404,8 +418,14 @@ function _otimes_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
         return force(_IDCospan(Cospan(apex(cp), input_leg, output_leg),
                                otimes(dom(a), dom(b)), otimes(codom(a), codom(b))))
     end
+    in_names = vcat(inputs(A), inputs(B))
+    out_names = vcat(outputs(A), outputs(B))
+    ev = IDEvent(:otimes, :tensor, in_names;
+                 witness=merge(_diagram_summary(apex(C)),
+                               (inputs=in_names, outputs=out_names)))
+    hist = vcat(A.history, B.history, [ev])
     o = OpenInfluenceDiagram(C, vcat(A.input_observability, B.input_observability),
-                             vcat(A.output_observability, B.output_observability))
+                             vcat(A.output_observability, B.output_observability), hist)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
     _validate_composite(o, (A, B), cocone_legs; unique=false, no_forgetting=no_forgetting)
     return o, cocone_legs
@@ -449,8 +469,10 @@ function id(X::OpenInfluenceDiagramOb)
         return OpenACSetLeg(X.space; Variable=collect(parts(X.space, :Variable)),
                             State=collect(parts(X.space, :State)))
     end
+    vs = variable_names(X.space)
+    ev = IDEvent(:id, :identity, vs; witness=merge(_diagram_summary(ap), (interface=vs,)))
     o = OpenInfluenceDiagram(InfluenceDiagramCospan(ap, leg(), leg()), X.observability,
-                             X.observability)
+                             X.observability, [ev])
     validate(o)
     return o
 end
@@ -599,7 +621,17 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
             push!(out_flags, fl)
         end
     end
-    o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids), in_flags, out_flags)
+    box_names = has_subpart(uwd, :name) ? Symbol.(subpart(uwd, :name)) :
+                Symbol[Symbol(:box_, b) for b in boxes(uwd)]
+    in_names = Symbol[variable_name(P, v) for v in in_ids]
+    out_names = Symbol[variable_name(P, v) for v in out_ids]
+    ev = IDEvent(:oapply, :colimit, box_names;
+                 witness=merge(_diagram_summary(P),
+                               (boxes=box_names, junctions=nparts(uwd, :Junction),
+                                inputs=in_names, outputs=out_names)))
+    hist = reduce(vcat, (d.history for d in diagrams); init=IDEvent[])
+    push!(hist, ev)
+    o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids), in_flags, out_flags, hist)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
     validate && _validate_composite(o, diagrams, cocone_legs; unique=false,
                                     no_forgetting=no_forgetting)
