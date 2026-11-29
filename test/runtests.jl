@@ -18,6 +18,9 @@ using ACSets: attrs, acset_schema
     include("test_shared.jl")
     include("test_certificates.jl")
     include("test_stratification.jl")
+    include("test_morphisms.jl")
+    include("test_wiring.jl")
+    include("test_copy_discard.jl")
     include("test_errors.jl")
     include("test_docstrings.jl")
 end

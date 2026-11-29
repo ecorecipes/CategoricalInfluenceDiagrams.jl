@@ -40,7 +40,7 @@ Read the parts with `kernel(r)` and [`reward`](@ref), the spaces with `dom(r)` a
 ordered as `FiniteKernels`' `joint_states` (the first variable varies fastest), so
 [`reward_matrix`](@ref) and `kernel_matrix(kernel(r))` share their rows and columns.
 """
-struct RewardKernel
+struct RewardKernel <: AbstractCopyDiscardHom
     kernel::FiniteKernel
     reward::Array{Float64}
     function RewardKernel(K::FiniteKernel, W::AbstractArray{<:Real})

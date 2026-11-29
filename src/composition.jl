@@ -227,6 +227,55 @@ function compose(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
     return first(_compose_cocone(A, B; no_forgetting=no_forgetting))
 end
 
+"""
+    compose_structural(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+                       no_forgetting = false) -> OpenInfluenceDiagram
+
+Structural sequential pushout composition of two open influence diagrams, mirroring
+`CategoricalBayesianNetworks.compose_structural`:
+
+- validates both operands structurally (`unique_names = false`) and requires their shared
+  interfaces to match positionally in names, ordered states, references and observability;
+- computes the Catlab pushout along the shared foot with unset references held safely;
+- retains distinct unglued variables, mechanisms, decisions and utilities even when their
+  names coincide (`unique_names = false`);
+- skips Rule-6 no-forgetting validation by default (`no_forgetting = false`), supporting
+  incremental construction of multi-stage or limited-memory composites before information
+  arcs are finalised;
+- records an `IDEvent(:compose_structural, :composite, shared; witness = ...)` entry in
+  [`history`](@ref) while still validating structural and typed-interface rules 1 to 5.
+"""
+function compose_structural(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+                            no_forgetting::Bool=false)
+    return first(_compose_structural_cocone(A, B; no_forgetting=no_forgetting))
+end
+
+function _compose_structural_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+                                    no_forgetting::Bool=false)
+    validate(A; unique_names=false)
+    validate(B; unique_names=false)
+    _check_interfaces(output_space(A), A.output_observability, input_space(B),
+                      B.input_observability, "compose_structural: outputs(A) vs inputs(B)")
+    cocone = Ref{Any}(nothing)
+    C = _with_unset_refs_held(A.cospan, B.cospan) do a, b
+        P, ia, ib = _pushout_along_maps(apex(a), _variable_component(right(a)), apex(b),
+                                        _variable_component(left(b)))
+        cocone[] = (ia, ib)
+        cat = infer_acset_cat(P)
+        cospan = Cospan(P, compose[cat](left(a), ia), compose[cat](right(b), ib))
+        return force(_IDCospan(cospan, dom(a), codom(b)))
+    end
+    shared = outputs(A)
+    ev = IDEvent(:compose_structural, :composite, shared;
+                 witness=merge(_diagram_summary(apex(C)),
+                               (shared=shared, inputs=inputs(A), outputs=outputs(B))))
+    hist = vcat(A.history, B.history, [ev])
+    o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability, hist)
+    cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    _validate_composite(o, (A, B), cocone_legs; unique=false, no_forgetting=no_forgetting)
+    return o, cocone_legs
+end
+
 # `compose` with the cocone of its pushout: the composite and, for each operand, the map of
 # its apex into the composite's (`_cocone_leg`), the witness of a colimit certificate.
 function _compose_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
