@@ -484,19 +484,56 @@ end
         @test input_observability(reveal) == [:hidden, :hidden, :observed]
         @test output_observability(reveal) == [:hidden, :observed, :observed]
         Ph = two_stage_test(; observed=[:Result])
-        C = compose(compose(Ph, reveal), two_stage_drill())
-        @test isvalid(C) && is_isomorphic(apex(C), two_stage_diagram())
-        # Composed without the test decision, the composite's input foot hides the test,
-        # and the drilling decision may not read it: rule 3 on the composite.
-        e = try
-            compose(reveal, two_stage_drill())
-        catch err
-            err
+        C_left = compose(compose(Ph, reveal), two_stage_drill())
+        @test isvalid(C_left) && is_isomorphic(apex(C_left), two_stage_diagram())
+        # Strict associativity (Q14): composing `reveal` with `two_stage_drill()` first
+        # records the revealed read so both bracketings succeed with identical structure
+        # and semantics.
+        RB = compose(reveal, two_stage_drill())
+        @test isvalid(RB)
+        @test input_observability(RB) == [:hidden, :hidden, :observed]
+        @test !isempty(RB.revealed_reads)
+        C_right = compose(Ph, RB)
+        @test isvalid(C_right) && is_isomorphic(apex(C_right), two_stage_diagram())
+        @test is_isomorphic(apex(C_left), apex(C_right))
+        @test inputs(C_left) == inputs(C_right) && outputs(C_left) == outputs(C_right)
+        @test input_observability(C_left) == input_observability(C_right)
+        @test output_observability(C_left) == output_observability(C_right)
+        @test isempty(C_left.revealed_reads) && isempty(C_right.revealed_reads)
+        C = C_left
+        # `glue` also preserves revealed reads cleanly.
+        RB_glue = glue(reveal, two_stage_drill();
+                       along=[:Oil => :Oil, :Test => :Test, :Result => :Result])
+        @test isvalid(RB_glue) && !isempty(RB_glue.revealed_reads)
+        G_right = glue(Ph, RB_glue;
+                       along=[:Oil => :Oil, :Test => :Test, :Result => :Result])
+        @test isvalid(G_right) && is_isomorphic(apex(G_right), apex(C))
+        # 3-way associativity `(A ⋅ R) ⋅ B` vs `A ⋅ (R ⋅ B)` when `A` keeps `:Test` hidden
+        # so `:Test` remains a `:hidden` input of the 3-way composite.
+        pass_hidden = relay((inputs=[:Result], outputs=[:Result]))
+        L3 = compose(compose(pass_hidden, reveal), two_stage_drill())
+        R3 = compose(pass_hidden, compose(reveal, two_stage_drill()))
+        @test isvalid(L3) && isvalid(R3)
+        @test is_isomorphic(apex(L3), apex(R3))
+        @test inputs(L3) == inputs(R3) && outputs(L3) == outputs(R3)
+        @test input_observability(L3) == input_observability(R3) ==
+              [:hidden, :hidden, :observed]
+        @test output_observability(L3) == output_observability(R3) == Symbol[]
+        revealed_names(o) = Set((decision_name(apex(o), d), variable_name(apex(o), v))
+                                for (d, v) in o.revealed_reads)
+        @test revealed_names(L3) == revealed_names(R3) == Set([(:Drill, :Test)])
+        # `otimes` transports `revealed_reads` cleanly (monoidal interchange law).
+        RB2 = otimes(RB, RB)
+        @test isvalid(RB2) && length(RB2.revealed_reads) == 2
+        # `oapply` with an open revealing composite also preserves revealed reads.
+        open_rev_uwd = @relation (oil, t, result) begin
+            relay(oil, t, result, oil, t2, result)
+            drill(oil, t2, result)
         end
-        @test e == DiagramInterfaceError(3, :Test, :Drill, :hidden_input)
-        @test_throws DiagramInterfaceError glue(reveal, two_stage_drill();
-                                                along=[:Oil => :Oil, :Test => :Test,
-                                                       :Result => :Result])
+        O_open_rev = oapply(open_rev_uwd, [reveal, two_stage_drill()])
+        @test isvalid(O_open_rev)
+        @test input_observability(O_open_rev) == [:hidden, :hidden, :observed]
+        @test revealed_names(O_open_rev) == Set([(:Drill, :Test)])
         # glue, otimes, id and the semantics read the flags of each foot as they are.
         G = glue(glue(Ph, reveal; along=[:Oil => :Oil, :Test => :Test, :Result => :Result]),
                  two_stage_drill();
@@ -515,17 +552,22 @@ end
         @test input_observability(compose(id(dom(reveal)), reveal)) ==
               input_observability(reveal)
         # The semantics does not read the flags: the revealing composite is functorial and
-        # agrees with the closed-composite oracle.
+        # both bracketings agree with the closed-composite oracle.
         mo = two_stage_model()
         kso = Dict{Symbol,FiniteKernel}(x => kernel(mo, x)
                                         for x in chance_names(syntax(mo)))
         uso = bound_utilities(mo)
         PR = compose(Ph, reveal)
         for σ in collect(all_deterministic_strategies(apex(C)))[1:16:end]
-            rC = interpret(C, kso, uso, σ)
+            rC = interpret(C_left, kso, uso, σ)
+            rC_right = interpret(C_right, kso, uso, σ)
+            @test rC ≈ rC_right
             @test reward(rC)[] ≈ expected_utility(mo, σ)
             @test rC ≈ compose(interpret(PR, kso, uso, σ),
                                interpret(two_stage_drill(), kso, uso, σ))
+            @test rC ≈ compose(interpret(Ph, kso, uso, σ),
+                               interpret(RB, kso, uso, σ))
+            @test interpret(L3, kso, uso, σ) ≈ interpret(R3, kso, uso, σ)
         end
 
         # oapply. The relay's two ports for the test on one junction must agree, so a relay

@@ -1350,8 +1350,17 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
                               outputs=Symbol[variable_name(strat_id, v) for v in out_ids]),
                      note="stratified via 9-sort Catlab pullback")
         hist = vcat(history(model.diagram), [ev])
+        strat_revealed = Set{Tuple{Int,Int}}()
+        if !isempty(model.diagram.revealed_reads)
+            hidden_s = _hidden_input_set(in_ids, in_flags)
+            for d in 1:nD, v in decision_information(strat_id, d)
+                v in hidden_s || continue
+                (p1_D[d], p1_V[v]) in model.diagram.revealed_reads &&
+                    push!(strat_revealed, (d, v))
+            end
+        end
         out_open = OpenInfluenceDiagram(_cospan(strat_id, in_ids, out_ids), in_flags,
-                                        out_flags, hist)
+                                        out_flags, hist, strat_revealed)
         validate &&
             BayesianNetworks.validate(out_open;
                                       unique_names=_unique_named(base_id) &&

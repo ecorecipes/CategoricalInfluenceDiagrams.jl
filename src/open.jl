@@ -196,30 +196,38 @@ Equality (`==`) and `hash` compare only the mathematical structure (cospan and
 observability flags), never the provenance `history`.
 
 The inner constructor `OpenInfluenceDiagram(cospan, input_observability,
-output_observability, history = IDEvent[])` checks only that there is one flag per foot
-variable and that each is `:observed` or `:hidden` (`ArgumentError` otherwise); it does not
-check the typed-interface rule, which [`validate`](@ref validate(::OpenInfluenceDiagram))
-does.
+output_observability, history = IDEvent[], revealed_reads = Set{Tuple{Int,Int}}())` checks
+only that there is one flag per foot variable and that each is `:observed` or `:hidden`
+(`ArgumentError` otherwise); it does not check the typed-interface rule, which
+[`validate`](@ref validate(::OpenInfluenceDiagram)) does. `revealed_reads` records
+`(decision_id, variable_id)` pairs inside a composite whose variable entered on a `:hidden`
+input foot but was legally revealed internally across an `:observed` boundary before that
+decision read it, preserving strict associativity of `compose`.
 """
 struct OpenInfluenceDiagram{C<:_IDCospan}
     cospan::C
     input_observability::Vector{Symbol}
     output_observability::Vector{Symbol}
     history::Vector{IDEvent}
+    revealed_reads::Set{Tuple{Int,Int}}
     function OpenInfluenceDiagram(cospan::C, input_observability::AbstractVector{Symbol},
                                   output_observability::AbstractVector{Symbol},
-                                  history::AbstractVector{IDEvent}=IDEvent[]) where {C<:_IDCospan}
+                                  history::AbstractVector{IDEvent}=IDEvent[],
+                                  revealed_reads::AbstractSet{Tuple{Int,Int}}=Set{Tuple{Int,
+                                                                                        Int}}()) where {C<:_IDCospan}
         fin, fout = feet(cospan)
         _check_flags(input_observability, nparts(fin, :Variable), "input")
         _check_flags(output_observability, nparts(fout, :Variable), "output")
         return new{C}(cospan, collect(Symbol, input_observability),
-                      collect(Symbol, output_observability), collect(IDEvent, history))
+                      collect(Symbol, output_observability), collect(IDEvent, history),
+                      Set{Tuple{Int,Int}}(revealed_reads))
     end
 end
 
 function Base.:(==)(a::OpenInfluenceDiagram, b::OpenInfluenceDiagram)
     return a.cospan == b.cospan && a.input_observability == b.input_observability &&
-           a.output_observability == b.output_observability
+           a.output_observability == b.output_observability &&
+           a.revealed_reads == b.revealed_reads
 end
 
 # Equal diagrams have equal interface names and flags; hashing those keeps `hash` consistent
@@ -275,15 +283,10 @@ Per-foot flags matter for a pass-through variable, one on both feet:
 - *hidden on the input foot, observed on the output foot*: the component reveals the
   variable, as a perfect observation made inside the component, and a downstream decision
   may read it. The component's own decisions still may not, since rule 3 is about inputs.
-  Composites are validated again, so a decision downstream still cannot read the variable
-  when a composite's input foot hides it: `compose(R, B)`, with `R` revealing `X` to a
-  decision of `B` that reads it, fails rule 3 on the composite, because `X` is a hidden
-  input of `R ⋅ B`; composed after a component `G` that generates `X`, `compose(compose(G,
-  R), B)` makes `X` internal and legal. Note that this makes `compose` bracket-sensitive
-  (non-associative) in the presence of pass-through revelation; to preserve associative
-  composition under rule 3 without bracketing constraints, model observation with an
-  explicit chance/sensor mechanism generating a new observed variable rather than a
-  pass-through reveal.
+  When composed with a downstream component `B` that reads the variable through its
+  `:observed` input foot, the composite records that revealed read so `compose(R, B)` is
+  valid and `compose` remains strictly associative: `compose(compose(G, R), B)` and
+  `compose(G, compose(R, B))` both succeed with isomorphic apexes and identical semantics.
 
 With `validate = true` the typed-interface rule is checked (see
 [`validate`](@ref validate(::OpenInfluenceDiagram))) and the first violation thrown. An
@@ -694,10 +697,11 @@ function _check_interface!(errs, o::OpenInfluenceDiagram)
     isempty(free) || push!(errs, InterfaceError(3, variable_name.(Ref(id), free), free))
     hidden = Set(w for (w, f) in zip(in_ids, o.input_observability) if f === :hidden)
     for d in parts(id, :Decision), v in decision_information(id, d)
-        v in hidden &&
+        if v in hidden && !((d, v) in o.revealed_reads)
             push!(errs,
                   DiagramInterfaceError(3, variable_name(id, v), decision_name(id, d),
                                         :hidden_input))
+        end
     end
     return errs
 end

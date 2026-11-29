@@ -216,15 +216,47 @@ such paths order totally this is `InfluenceDiagrams`' `is_no_forgetting`. With
 `no_forgetting = false` rule 6 is skipped, and the result may be a limited-memory diagram,
 which `ExhaustivePolicySearch` solves on the closed composite.
 
-Unset references, `utility_ref` included, survive the pushout unchanged. Note that a
-pass-through revealing component (`:hidden` input to `:observed` output; see
-[`Open`](@ref Open(::InfluenceDiagram))) makes `compose` bracket-sensitive under rule 3:
-`compose(compose(G, R), B)` succeeds once `G` internalises the variable, while
-`compose(R, B)` fails rule 3 because the composite's input foot still hides it.
+Unset references, `utility_ref` included, survive the pushout unchanged. Pass-through
+revealing components (`:hidden` input to `:observed` output; see
+[`Open`](@ref Open(::InfluenceDiagram))) compose strictly associatively: both
+`compose(compose(G, R), B)` and `compose(G, compose(R, B))` succeed with isomorphic apexes
+and identical semantics, because `compose(R, B)` records that `B`'s decision read the
+variable after `R` revealed it at their shared `:observed` boundary.
 """
 function compose(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
                  no_forgetting::Bool=true)
     return first(_compose_cocone(A, B; no_forgetting=no_forgetting))
+end
+
+function _hidden_input_set(in_ids::AbstractVector{<:Integer},
+                           in_flags::AbstractVector{Symbol})
+    return Set{Int}(w for (w, f) in zip(in_ids, in_flags) if f === :hidden)
+end
+
+function _transport_revealed(pieces, cocone_legs, hidden_out::Set{Int})
+    out = Set{Tuple{Int,Int}}()
+    for (p, leg) in zip(pieces, cocone_legs)
+        dmap, vmap = leg.Decision, leg.Variable
+        for (d, v) in p.revealed_reads
+            vC = vmap[v]
+            vC in hidden_out && push!(out, (dmap[d], vC))
+        end
+    end
+    return out
+end
+
+function _composed_revealed(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram, legA, legB,
+                            glued_B_obs::Set{Int}, hidden_C::Set{Int})
+    out = _transport_revealed((A, B), (legA, legB), hidden_C)
+    isempty(glued_B_obs) && return out
+    apB = apex(B)
+    dmap, vmap = legB.Decision, legB.Variable
+    for d in parts(apB, :Decision), v in decision_information(apB, d)
+        v in glued_B_obs || continue
+        vC = vmap[v]
+        vC in hidden_C && push!(out, (dmap[d], vC))
+    end
+    return out
 end
 
 """
@@ -270,8 +302,15 @@ function _compose_structural_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDia
                  witness=merge(_diagram_summary(apex(C)),
                                (shared=shared, inputs=inputs(A), outputs=outputs(B))))
     hist = vcat(A.history, B.history, [ev])
-    o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability, hist)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    glued_B_obs = Set{Int}(v
+                           for (v, fl) in zip(input_variables(B), B.input_observability)
+                           if fl === :observed)
+    hidden_C = _hidden_input_set(_variable_component(left(C)), A.input_observability)
+    revealed = _composed_revealed(A, B, cocone_legs[1], cocone_legs[2], glued_B_obs,
+                                  hidden_C)
+    o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability, hist,
+                             revealed)
     _validate_composite(o, (A, B), cocone_legs; unique=false, no_forgetting=no_forgetting)
     return o, cocone_legs
 end
@@ -298,8 +337,15 @@ function _compose_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
                  witness=merge(_diagram_summary(apex(C)),
                                (shared=shared, inputs=inputs(A), outputs=outputs(B))))
     hist = vcat(A.history, B.history, [ev])
-    o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability, hist)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    glued_B_obs = Set{Int}(v
+                           for (v, fl) in zip(input_variables(B), B.input_observability)
+                           if fl === :observed)
+    hidden_C = _hidden_input_set(_variable_component(left(C)), A.input_observability)
+    revealed = _composed_revealed(A, B, cocone_legs[1], cocone_legs[2], glued_B_obs,
+                                  hidden_C)
+    o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability, hist,
+                             revealed)
     _validate_composite(o, (A, B), cocone_legs; no_forgetting=no_forgetting)
     return o, cocone_legs
 end
@@ -408,11 +454,14 @@ function _glue_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
     end
     B′ = apB === apex(B) ? B :
          OpenInfluenceDiagram(_cospan(apB, input_variables(B), output_variables(B)),
-                              B.input_observability, B.output_observability, B.history)
+                              B.input_observability, B.output_observability, B.history,
+                              B.revealed_reads)
     keep_a = setdiff(eachindex(outA), ia)
     keep_b = setdiff(eachindex(inB), ib)
     in_ids = vcat(mapA[input_variables(A)], mapB[VB_in[keep_b]])
     out_ids = vcat(mapA[VA_out[keep_a]], mapB[output_variables(B)])
+    in_flags = vcat(A.input_observability, B.input_observability[keep_b])
+    out_flags = vcat(A.output_observability[keep_a], B.output_observability)
     glued_names = Symbol[first(p) for p in along]
     along_pairs = Pair{Symbol,Symbol}[Pair(first(p), last(p)) for p in along]
     in_names = Symbol[variable_name(P, v) for v in in_ids]
@@ -421,11 +470,13 @@ function _glue_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
                  witness=merge(_diagram_summary(P),
                                (along=along_pairs, inputs=in_names, outputs=out_names)))
     hist = vcat(A.history, B.history, [ev])
-    o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids),
-                             vcat(A.input_observability, B.input_observability[keep_b]),
-                             vcat(A.output_observability[keep_a], B.output_observability),
-                             hist)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    glued_B_obs = Set{Int}(VB_in[j] for j in ib if B.input_observability[j] === :observed)
+    hidden_C = _hidden_input_set(in_ids, in_flags)
+    revealed = _composed_revealed(A, B′, cocone_legs[1], cocone_legs[2], glued_B_obs,
+                                  hidden_C)
+    o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids), in_flags, out_flags, hist,
+                             revealed)
     _validate_composite(o, (A, B′), cocone_legs; no_forgetting=no_forgetting)
     return o, cocone_legs, [A, B′]
 end
@@ -473,9 +524,12 @@ function _otimes_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
                  witness=merge(_diagram_summary(apex(C)),
                                (inputs=in_names, outputs=out_names)))
     hist = vcat(A.history, B.history, [ev])
-    o = OpenInfluenceDiagram(C, vcat(A.input_observability, B.input_observability),
-                             vcat(A.output_observability, B.output_observability), hist)
+    in_flags = vcat(A.input_observability, B.input_observability)
+    out_flags = vcat(A.output_observability, B.output_observability)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    hidden_C = _hidden_input_set(_variable_component(left(C)), in_flags)
+    revealed = _transport_revealed((A, B), cocone_legs, hidden_C)
+    o = OpenInfluenceDiagram(C, in_flags, out_flags, hist, revealed)
     _validate_composite(o, (A, B), cocone_legs; unique=false, no_forgetting=no_forgetting)
     return o, cocone_legs
 end
@@ -680,8 +734,27 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
                                 inputs=in_names, outputs=out_names)))
     hist = reduce(vcat, (d.history for d in diagrams); init=IDEvent[])
     push!(hist, ev)
-    o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids), in_flags, out_flags, hist)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    hidden_C = _hidden_input_set(in_ids, in_flags)
+    revealed = _transport_revealed(diagrams, cocone_legs, hidden_C)
+    if !isempty(hidden_C)
+        for (diag, leg) in zip(diagrams, cocone_legs)
+            obs_in = Set{Int}(v
+                              for (v, fl) in zip(input_variables(diag),
+                                                 diag.input_observability)
+                              if fl === :observed)
+            isempty(obs_in) && continue
+            ap_d = apex(diag)
+            dmap, vmap = leg.Decision, leg.Variable
+            for d in parts(ap_d, :Decision), v in decision_information(ap_d, d)
+                v in obs_in || continue
+                vC = vmap[v]
+                vC in hidden_C && push!(revealed, (dmap[d], vC))
+            end
+        end
+    end
+    o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids), in_flags, out_flags, hist,
+                             revealed)
     validate && _validate_composite(o, diagrams, cocone_legs; unique=false,
                                     no_forgetting=no_forgetting)
     return o, cocone_legs
