@@ -220,6 +220,48 @@ end
             again(weather, forecast)
         end
         @test_throws DuplicateGeneratorError oapply(twice, [A, A])
+
+        # Pass-through diagrams and `id(X)`: exogenous variables wired to input-side and
+        # output-side outer ports appear once in inputs and in outputs, preserving flags.
+        Xob = OpenInfluenceDiagramOb(input_space(B), [:hidden, :observed])
+        IX = id(Xob)
+        uwd_id = @relation (w_in, f_in, w_out, f_out) begin
+            pass(w_in, f_in, w_out, f_out)
+        end
+        Rid = oapply(uwd_id, [IX])
+        @test isvalid(Rid)
+        @test inputs(Rid) == [:Weather, :Forecast] && outputs(Rid) == [:Weather, :Forecast]
+        @test input_observability(Rid) == [:hidden, :observed]
+        @test output_observability(Rid) == [:hidden, :observed]
+        # Reversed outer port order and shared junction on a single-variable identity.
+        X1 = OpenInfluenceDiagramOb(begin
+                                        vs = VariableSpace()
+                                        add_variable!(vs, :X; states=[:a, :b])
+                                        vs
+                                    end, [:observed])
+        I1 = id(X1)
+        uwd_rev = @relation (x_out, x_in) begin
+            pass(x_in, x_out)
+        end
+        Rrev = oapply(uwd_rev, [I1])
+        @test isvalid(Rrev) && inputs(Rrev) == [:X] && outputs(Rrev) == [:X]
+        @test input_observability(Rrev) == [:observed] &&
+              output_observability(Rrev) == [:observed]
+        uwd_same = @relation (x, x) begin
+            pass(x, x)
+        end
+        Rsame = oapply(uwd_same, [I1])
+        @test isvalid(Rsame) && inputs(Rsame) == [:X] && outputs(Rsame) == [:X]
+        # Pass-through reveal component keeps :hidden on input and :observed on output.
+        rev_comp = Open(influence_diagram(:X => [:a, :b]; closed=false); inputs=[:X],
+                        outputs=[:X], observed=(outputs=[:X],))
+        uwd_reveal = @relation (x_in, x_out) begin
+            r(x_in, x_out)
+        end
+        Rrev_comp = oapply(uwd_reveal, [rev_comp])
+        @test isvalid(Rrev_comp) && inputs(Rrev_comp) == [:X] && outputs(Rrev_comp) == [:X]
+        @test input_observability(Rrev_comp) == [:hidden]
+        @test output_observability(Rrev_comp) == [:observed]
     end
 
     @testset "rule 5 across a boundary" begin
@@ -309,6 +351,65 @@ end
         lim = Open(syntax(without_information(two_stage_model(), :Drill, :Test)))
         @test !is_no_forgetting(apex(lim))
         @test isvalid(compose(lim, id(munit(OpenInfluenceDiagramOb))))
+
+        # Rule-6 regression 1: `glue` renaming an input involved in B's inherited forgetting
+        # must still recognise that violation as inherited (using B′ and cocone legs).
+        gen_sig = Open(influence_diagram(:Signal => [:a, :b]; mechanisms=[:Signal => ()]);
+                       outputs=[:Signal], observed=[:Signal])
+        b_lim = influence_diagram(:Obs => [:a, :b], :D1 => [:x, :y], :D2 => [:x, :y];
+                                  decisions=[:D1 => :Obs, :D2 => :D1], closed=false)
+        B_lim = Open(b_lim; inputs=[:Obs], observed=[:Obs])
+        @test !is_no_forgetting(apex(B_lim))
+        G_ren = glue(gen_sig, B_lim; along=[:Signal => :Obs])
+        @test isvalid(G_ren)
+
+        # Rule-6 regression 2: parallel earlier decisions reading the same variable X must
+        # both be recorded by `_forgetting` (no early `push!(have, v)` masking).
+        # 2a: inherited forgetting from internal D1 must not mask new cross-component
+        # forgetting from upstream D0 in A.
+        a_par = influence_diagram(:X => [:a, :b], :D0 => [:x, :y];
+                                  mechanisms=[:X => ()], decisions=[:D0 => :X])
+        A_par = Open(a_par; outputs=[:X, :D0], observed=[:X, :D0])
+        b_par = influence_diagram(:X => [:a, :b], :D0 => [:x, :y], :D1 => [:x, :y],
+                                  :D2 => [:x, :y];
+                                  decisions=[:D1 => :X, :D2 => (:D1, :D0)], closed=false)
+        B_par = Open(b_par; inputs=[:X, :D0], observed=[:X, :D0])
+        e_par = try
+            compose(A_par, B_par)
+        catch err
+            err
+        end
+        @test e_par == NoForgettingError(:D2, :X, :D0)
+        # 2b: when both parallel earlier decisions D0 and D1 are internal to one component,
+        # both witnesses are reported and survive composition / tensoring regardless of order.
+        both_int = influence_diagram(:X => [:a, :b], :D0 => [:x, :y], :D1 => [:x, :y],
+                                     :D2 => [:x, :y];
+                                     mechanisms=[:X => ()],
+                                     decisions=[:D0 => :X, :D1 => :X, :D2 => (:D0, :D1)])
+        @test Set(CID._forgetting(both_int)) ==
+              Set([NoForgettingError(:D2, :X, :D0), NoForgettingError(:D2, :X, :D1)])
+        L_par = Open(both_int; outputs=[:X], observed=[:X])
+        @test isvalid(otimes(L_par, L_par))
+
+        # Rule-6 regression 3: duplicate names in `oapply` must not excuse a brand-new
+        # cross-component forgetting violation via bare Symbol-triple matching.
+        a_dup = influence_diagram(:X => [:a, :b], :D1 => [:x, :y], :D2 => [:x, :y];
+                                  mechanisms=[:X => ()],
+                                  decisions=[:D1 => :X, :D2 => :D1])
+        A_dup = Open(a_dup; outputs=[:X, :D1], observed=[:X, :D1])
+        b_dup = influence_diagram(:X => [:a, :b], :D1 => [:x, :y], :D2 => [:x, :y];
+                                  decisions=[:D2 => :D1], closed=false)
+        B_dup = Open(b_dup; inputs=[:X, :D1], observed=[:X, :D1])
+        uwd_dup = @relation () begin
+            left(x, d1)
+            right(x, d1)
+        end
+        e_dup = try
+            oapply(uwd_dup, [A_dup, B_dup])
+        catch err
+            err
+        end
+        @test e_dup == NoForgettingError(:D2, :X, :D1)
     end
 
     @testset "rule 3 survives gluing an unvalidated operand" begin

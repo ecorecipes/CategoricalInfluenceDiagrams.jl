@@ -22,8 +22,8 @@ Catlab-free (ADR 0009), the open-system machinery of the categorical layer.
   - **Semantics for a fixed strategy** (`src/semantics.jl`): [`RewardKernel`](@ref), the
     expectation-semiring kernel category over `FiniteKernels.jl`, and
     [`interpret`](@ref interpret(::OpenInfluenceDiagram, ::AbstractDict, ::AbstractDict, ::Strategy)),
-    which maps an open influence diagram and a deterministic strategy to its reward
-    kernel, functorially for `compose` and `otimes`.
+    which maps an open influence diagram and a strategy (deterministic or behavioural) to
+    its reward kernel, functorially for `compose` and `otimes`.
   - **Optimisation, contextual and never isolated** (`src/optimization.jl`):
     [`optimize`](@ref optimize(::OpenInfluenceDiagram, ::AbstractDict, ::AbstractDict))
     on a closed composite, and [`contextual_value`](@ref) and

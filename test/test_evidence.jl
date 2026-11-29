@@ -179,7 +179,8 @@ end
                                          evidence=evidence_on(P, ev)))
             e = continuation_effect(interpret(S, ks3, us3, restrict(σ, S);
                                               evidence=evidence_on(S, ev)))
-            others = Strategy(Dict{Symbol,AbstractPolicy}(d => σ[d] for d in keys(σ)
+            others = Strategy(Dict{Symbol,AbstractPolicy}(d => σ[d]
+                                                          for d in keys(σ)
                                                           if !(d in decision_names(apex(M)))))
             values = Float64[]
             for τ in all_deterministic_strategies(apex(M))
@@ -245,7 +246,8 @@ end
                 checked += 1
                 ctx = component_contexts(chain, ks3, us3, σ; evidence=ev, lim...)
                 for i in 1:3
-                    @test ctx[i].prior isa RewardKernel && ctx[i].continuation isa RewardKernel
+                    @test ctx[i].prior isa RewardKernel &&
+                          ctx[i].continuation isa RewardKernel
                     @test conditional_value(chain[i], ks3, us3, restrict(σ, chain[i]);
                                             prior=ctx[i].prior,
                                             continuation=ctx[i].continuation,
@@ -256,7 +258,8 @@ end
                 gains = map(1:3) do i
                     mine = Set(decision_names(apex(chain[i])))
                     isempty(mine) && return 0.0
-                    others = Strategy(Dict{Symbol,AbstractPolicy}(d => σ[d] for d in keys(σ)
+                    others = Strategy(Dict{Symbol,AbstractPolicy}(d => σ[d]
+                                                                  for d in keys(σ)
                                                                   if !(d in mine)))
                     vs = [oracle_given(whole3, ks3, us3, merge_strategies(others, τ), ev)
                           for τ in all_deterministic_strategies(apex(chain[i]))]
@@ -298,11 +301,13 @@ end
                                       mechanisms=[:Rare => (), :Echo => :Rare],
                                       utilities=[:V => :Rare], closed=false))
         usr = Dict{Symbol,AbstractUtility}(:V => TabularUtility([ax], [1.0, 0.0]))
-        tables(pb) = Dict{Symbol,FiniteKernel}(:Rare => state(FiniteSpace(ax), [1e-200, 1.0]),
+        tables(pb) = Dict{Symbol,FiniteKernel}(:Rare => state(FiniteSpace(ax),
+                                                              [1e-200, 1.0]),
                                                :Echo => FiniteKernel(FiniteSpace(ax),
                                                                      FiniteSpace(:Echo,
                                                                                  [:e, :f]),
-                                                                     [1e-200 pb; 1.0 1.0-pb]))
+                                                                     [1e-200 pb;
+                                                                      1.0 1.0-pb]))
         # The mass 1e-400 underflows; the exact fallback resolves it.
         ksr = tables(0.0)
         @test evidence_mass(rare, ksr, usr, Strategy(); evidence=:Echo => :e) == 0
@@ -370,8 +375,9 @@ end
                                 evidence=[:Forecast => :cloudy, :Weather => λ])
         # An all-zero likelihood is impossible evidence; the error records the hard part.
         err = try
-            conditional_value(whole, ks, us, σ; evidence=[:Weather => [0.0, 0.0],
-                                                          :Forecast => :sunny])
+            conditional_value(whole, ks, us, σ;
+                              evidence=[:Weather => [0.0, 0.0],
+                                        :Forecast => :sunny])
         catch e
             e
         end
@@ -383,6 +389,78 @@ end
                                              evidence=[:Weather => λ, :Weather => :rainy])
         @test_throws EvidenceOnActionError interpret(B, ks, us, σ;
                                                      evidence=:Umbrella => [1.0, 0.5])
+
+        # Shared-boundary soft/likelihood evidence must be applied once, never squared.
+        axD1 = FiniteAxis(:D1, [:a, :b])
+        axS = FiniteAxis(:S, [:lo, :hi])
+        axD2 = FiniteAxis(:D2, [:x, :y])
+        c1 = Open(influence_diagram(:D1 => [:a, :b], :S => [:lo, :hi];
+                                    decisions=[:D1 => Symbol[]],
+                                    mechanisms=[:S => :D1],
+                                    utilities=[:U1 => :D1], closed=false);
+                  outputs=[:D1, :S], observed=[:D1, :S])
+        c2 = Open(influence_diagram(:D1 => [:a, :b], :S => [:lo, :hi], :D2 => [:x, :y];
+                                    decisions=[:D2 => (:D1, :S)],
+                                    utilities=[:U2 => (:S, :D2)], closed=false);
+                  inputs=[:D1, :S], observed=[:D1, :S])
+        chain2 = [c1, c2]
+        whole2 = compose(c1, c2)
+        ks_sb = Dict{Symbol,FiniteKernel}(:S => cpt(axD1, axS, [0.8 0.2; 0.3 0.7]))
+        us_sb = Dict{Symbol,AbstractUtility}(:U1 => TabularUtility([axD1], [0.0, 1.5]),
+                                             :U2 => TabularUtility([axS, axD2],
+                                                                   [4.0 0.0; 0.0 3.0]))
+        ev_sb = :S => [0.2, 0.8]
+        # Verify the squaring bug would change conditional value (0.2 vs 0.04, 0.8 vs 0.64).
+        σ_check = Strategy(:D1 => ConstantPolicy(:a), :D2 => ConstantPolicy(:x))
+        @test !(conditional_value(whole2, ks_sb, us_sb, σ_check; evidence=ev_sb) ≈
+                conditional_value(whole2, ks_sb, us_sb, σ_check;
+                                  evidence=:S => [0.04, 0.64]))
+        for σ2 in all_deterministic_strategies(apex(whole2))
+            truth2 = conditional_value(whole2, ks_sb, us_sb, σ2; evidence=ev_sb)
+            ctx2 = component_contexts(chain2, ks_sb, us_sb, σ2; evidence=ev_sb)
+            @test conditional_value(c1, ks_sb, us_sb, restrict(σ2, c1);
+                                    prior=ctx2[1].prior, continuation=ctx2[1].continuation,
+                                    evidence=ev_sb) ≈ truth2
+            @test conditional_value(c2, ks_sb, us_sb, restrict(σ2, c2);
+                                    prior=ctx2[2].prior,
+                                    continuation=ctx2[2].continuation) ≈
+                  truth2
+            # Regrets match brute-force unilateral gains on `whole2`.
+            gains2 = map(1:2) do i
+                mine = Set(decision_names(apex(chain2[i])))
+                others = Strategy(Dict{Symbol,AbstractPolicy}(d => σ2[d]
+                                                              for d in keys(σ2)
+                                                              if !(d in mine)))
+                return maximum(conditional_value(whole2, ks_sb, us_sb,
+                                                 merge_strategies(others, τ);
+                                                 evidence=ev_sb)
+                               for τ in all_deterministic_strategies(apex(chain2[i]))) -
+                       truth2
+            end
+            @test regrets(chain2, ks_sb, us_sb, σ2; evidence=ev_sb) ≈ gains2 atol = 1e-9
+            @test is_equilibrium(chain2, ks_sb, us_sb, σ2; evidence=ev_sb) ==
+                  all(<=(1e-9), gains2)
+            # Conditional policy regrets equal the first-order ratio derivative
+            # `(N_alt - V * Z_alt) / Z = (Z_alt / Z) * (V_alt - V)` on `whole2`.
+            Z2 = evidence_mass(whole2, ks_sb, us_sb, σ2; evidence=ev_sb)
+            others1 = Strategy(:D2 => σ2[:D2])
+            pr_d1_oracle = maximum(all_deterministic_strategies(apex(c1))) do τ
+                alt = merge_strategies(others1, τ)
+                Zalt = evidence_mass(whole2, ks_sb, us_sb, alt; evidence=ev_sb)
+                Valt = conditional_value(whole2, ks_sb, us_sb, alt; evidence=ev_sb)
+                return (Zalt / Z2) * (Valt - truth2)
+            end
+            pr = policy_regrets(chain2, ks_sb, us_sb, σ2; evidence=ev_sb)
+            @test pr[:D1] ≈ pr_d1_oracle atol = 1e-9
+            @test pr[:D2] ≈ gains2[2] atol = 1e-9
+            @test is_policy_equilibrium(chain2, ks_sb, us_sb, σ2; evidence=ev_sb) ==
+                  all(<=(1e-9), gains2)
+        end
+        brd2 = best_response_dynamics(chain2, ks_sb, us_sb, σ_check; evidence=ev_sb)
+        @test brd2.converged
+        @test brd2.value ≈
+              conditional_value(whole2, ks_sb, us_sb, brd2.strategy; evidence=ev_sb)
+        @test is_equilibrium(chain2, ks_sb, us_sb, brd2.strategy; evidence=ev_sb)
     end
 
     @testset "errors" begin

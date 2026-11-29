@@ -7,8 +7,8 @@ way. Composition and tensor are those of `FiniteKernels.jl` lifted to the expect
 semiring `(p, r)·(q, s) = (pq, ps + rq)`; `W` is carried through `compose_kernel` and
 `tensor_kernel` as an unchecked `FiniteKernel`, so no kernel arithmetic is reimplemented
 here. [`interpret`](@ref interpret(::OpenInfluenceDiagram, ::AbstractDict, ::AbstractDict, ::Strategy))
-maps an open influence diagram and a deterministic strategy to its reward kernel, in the
-layout of `CategoricalBayesianNetworks`' `interpret` for open networks.
+maps an open influence diagram and a strategy (deterministic or behavioural) to its reward
+kernel, in the layout of `CategoricalBayesianNetworks`' `interpret` for open networks.
 """
 
 # Reward kernels
@@ -297,7 +297,7 @@ function _evidence_pairs(ev)
             throw(ArgumentError("evidence must map variable names (Symbols) to states (Symbols) or likelihood vectors, not $(repr(p))"))
     end
     return Pair{Symbol,Any}[p.first => (p.second isa Symbol ? p.second :
-                                         convert(Vector{Float64}, collect(p.second)))
+                                        convert(Vector{Float64}, collect(p.second)))
                             for p in pairs_]
 end
 
@@ -427,7 +427,8 @@ end
     interpret(o::OpenInfluenceDiagram, m::InfluenceDiagramModel, σ::Strategy = strategy(m); kwargs...)
 
 The semantics `⟦o⟧_σ : ⊗ inputs → ⊗ outputs` of an open influence diagram under the fixed
-deterministic strategy `σ` (ADR 0018, decision 3), as a [`RewardKernel`](@ref) `(K, W)`.
+strategy `σ` (deterministic or behavioural; ADR 0018, decision 3; ADR 0022), as a
+[`RewardKernel`](@ref) `(K, W)`.
 For each joint input state `x`, `K(y | x)` is the probability that the outputs take the
 joint state `y`, and `W[y..., x...]` the expectation of the total (additive) utility of the
 apex times the indicator that the outputs are `y`. The inputs have no mechanism, so the
@@ -456,8 +457,11 @@ the boundary to the rest of the problem (normalising each component on its own e
 is not sound; see [`conditional_value`](@ref)). Reward kernels with evidence compose as any
 others: `interpret(compose(A, B), merge_strategies(σ, τ); evidence = e)` is
 `compose(interpret(A, σ; evidence = e_A), interpret(B, τ; evidence = e_B))`, where `e_A`
-and `e_B` are the parts of `e` on each apex; evidence on a variable of the shared boundary
-may be given to either or both, since an indicator is idempotent. An unknown variable
+and `e_B` partition `e` across the two apexes so each variable's evidence is applied once.
+For hard indicator evidence on a variable of the shared boundary, giving it to either or
+both sides is equivalent because indicators are idempotent; for soft likelihood evidence,
+it must be given to one side only so its likelihood weights are not squared. An unknown
+variable
 raises `UnknownVariableError`, an unknown state `UnknownStateError`, evidence on a
 decision's action `EvidenceOnActionError` (an action is chosen, not observed), and two
 different observations of one variable, or a likelihood of the wrong length or with an
@@ -477,8 +481,8 @@ The tables come from the apex's references, as `instantiate` reads them:
   strategy. Its evidence is used as the evidence, together with the `evidence` keyword
   (a variable given different states by the two raises `ArgumentError`).
 
-`σ` needs a `DeterministicPolicy` or `ConstantPolicy` for every decision name of the apex
-(`IncompleteStrategyError`), which may be a `DeterministicPolicy`, a `ConstantPolicy` or a
+`σ` needs a policy for every decision name of the apex (`IncompleteStrategyError`),
+which may be a `DeterministicPolicy`, a `ConstantPolicy` or a
 `StochasticPolicy` (a behavioural policy, ADR 0022: a decision then draws its action from
 the policy's table given its information, independently at every use), checked against
 the decision's information and action axes (`PolicySignatureError`); policies for other

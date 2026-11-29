@@ -105,38 +105,45 @@ function _descendants(succ, start::Int)
     return seen
 end
 
-# The no-forgetting violations of a valid diagram, as `NoForgettingError`s: decision `D_l`
-# forgets when some decision `D_k` precedes it (a directed path from the action of `D_k` to
-# the action of `D_l` in the information graph) and the information set of `D_l` lacks a
-# variable of the information set of `D_k`, or the action of `D_k`. The order is the
-# decision order of `InfluenceDiagrams`, then information-set order. On a diagram whose
-# decisions are totally ordered by such paths this is that package's `no_forgetting_arcs`;
-# decisions that no path orders, such as those of two diagrams side by side, owe each
-# other nothing, which is what lets `otimes` preserve no-forgetting.
-function _forgetting(id::AbstractInfluenceDiagram)
+# The no-forgetting violations of a valid diagram as `(later_decision_id, var_id,
+# earlier_decision_id)` part-ID triples: decision `D_l` forgets when some decision `D_k`
+# precedes it (a directed path from the action of `D_k` to the action of `D_l` in the
+# information graph) and the information set of `D_l` lacks a variable of the information
+# set of `D_k`, or the action of `D_k`. Every `(l, v, k)` witness is reported without
+# mutating `have` across different earlier decisions `k`, so the witness set does not depend
+# on the tie-break order of parallel decisions in `decision_order`. On a diagram whose
+# decisions are totally ordered by such paths this matches `InfluenceDiagrams`'
+# `no_forgetting_arcs`; decisions that no path orders, such as those of two diagrams side by
+# side, owe each other nothing, which is what lets `otimes` preserve no-forgetting.
+function _forgetting_triples(id::AbstractInfluenceDiagram)
     ds = decision_order(id)
     succ = _successors(id)
     reach = Dict(d => _descendants(succ, decision_variable(id, d)) for d in ds)
-    out = NoForgettingError[]
+    out = Tuple{Int,Int,Int}[]
     for l in ds
         have = Set(decision_information(id, l))
         al = decision_variable(id, l)
         for k in ds
             k == l && continue
             reach[k][al] || continue
+            seen_for_k = Set{Int}()
             for v in vcat(decision_information(id, k), decision_variable(id, k))
-                v in have && continue
-                push!(have, v)
-                push!(out,
-                      NoForgettingError(decision_name(id, l), variable_name(id, v),
-                                        decision_name(id, k)))
+                (v in have || v in seen_for_k) && continue
+                push!(seen_for_k, v)
+                push!(out, (l, v, k))
             end
         end
     end
     return out
 end
 
-_has_no_forgetting(id::AbstractInfluenceDiagram) = isempty(_forgetting(id))
+function _forgetting(id::AbstractInfluenceDiagram)
+    return [NoForgettingError(decision_name(id, l), variable_name(id, v),
+                              decision_name(id, k))
+            for (l, v, k) in _forgetting_triples(id)]
+end
+
+_has_no_forgetting(id::AbstractInfluenceDiagram) = isempty(_forgetting_triples(id))
 
 # Composite validation
 ######################
@@ -146,34 +153,34 @@ function _unique_named(id::AbstractInfluenceDiagram)
            allunique(decision_names(id)) && allunique(utility_names(id))
 end
 
-# Validate a composite of the diagrams `pieces`: rules 1 to 5, then rule 6. With
-# `unique = true` names must be unique when every piece had unique names, so that a
-# composite of `compose` or `glue` never silently carries two variables, mechanisms,
-# decisions or utilities of one name; `otimes` and `oapply` keep repeated names, as they do
-# for open networks.
-function _validate_composite(o::OpenInfluenceDiagram, pieces; unique::Bool=true,
-                             no_forgetting::Bool=true)
+# Validate a composite of the diagrams `pieces` with cocone part-ID maps `cocone_legs`:
+# rules 1 to 5, then rule 6. With `unique = true` names must be unique when every piece had
+# unique names, so that a composite of `compose` or `glue` never silently carries two
+# variables, mechanisms, decisions or utilities of one name; `otimes` and `oapply` keep
+# repeated names, as they do for open networks.
+function _validate_composite(o::OpenInfluenceDiagram, pieces, cocone_legs;
+                             unique::Bool=true, no_forgetting::Bool=true)
     validate(o; unique_names=unique && all(p -> _unique_named(apex(p)), pieces))
     no_forgetting || return nothing
     # Rule 6 asks that *composition* introduce no forgetting. A component may be a
     # limited-memory diagram in its own right: that is a choice the modeller made inside the
     # component, and it is not this check's business, so the component's own violations are
-    # excused before the composite's are reported. When every component has no-forgetting
-    # nothing is excused and this is exactly "the composite has no-forgetting", which is what
-    # ADR 0018 rule 6 originally claimed. When one component forgets, the earlier code
-    # returned here and checked nothing at all, so a decision could come to ignore a variable
-    # belonging to another component with nothing raised to say so -- and because the
-    # precondition failed silently, `no_forgetting = true` read as a guarantee while giving
-    # none. Excusing the inherited violations and reporting the rest keeps the part of rule 6
-    # that composition is still answerable for.
-    inherited = Set{Tuple{Symbol,Symbol,Symbol}}()
-    for p in pieces
-        for e in _forgetting(apex(p))
-            push!(inherited, (e.decision, e.variable, e.earlier))
+    # excused before the composite's are reported. Inherited witnesses are transported along
+    # the actual colimit cocone maps `(Decision, Variable, Decision)` by part identity, not
+    # by bare names, so duplicate names cannot excuse a new cross-component violation and
+    # renamed glued inputs remain linked to their component witness.
+    inherited = Set{Tuple{Int,Int,Int}}()
+    for (p, leg) in zip(pieces, cocone_legs)
+        dmap, vmap = leg.Decision, leg.Variable
+        for (l, v, k) in _forgetting_triples(apex(p))
+            push!(inherited, (dmap[l], vmap[v], dmap[k]))
         end
     end
-    for e in _forgetting(apex(o))
-        (e.decision, e.variable, e.earlier) in inherited || throw(e)
+    ap = apex(o)
+    for (l, v, k) in _forgetting_triples(ap)
+        (l, v, k) in inherited ||
+            throw(NoForgettingError(decision_name(ap, l), variable_name(ap, v),
+                                    decision_name(ap, k)))
     end
     return nothing
 end
@@ -209,7 +216,11 @@ such paths order totally this is `InfluenceDiagrams`' `is_no_forgetting`. With
 `no_forgetting = false` rule 6 is skipped, and the result may be a limited-memory diagram,
 which `ExhaustivePolicySearch` solves on the closed composite.
 
-Unset references, `utility_ref` included, survive the pushout unchanged.
+Unset references, `utility_ref` included, survive the pushout unchanged. Note that a
+pass-through revealing component (`:hidden` input to `:observed` output; see
+[`Open`](@ref Open(::InfluenceDiagram))) makes `compose` bracket-sensitive under rule 3:
+`compose(compose(G, R), B)` succeeds once `G` internalises the variable, while
+`compose(R, B)` fails rule 3 because the composite's input foot still hides it.
 """
 function compose(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
                  no_forgetting::Bool=true)
@@ -234,8 +245,9 @@ function _compose_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
         return force(_IDCospan(cospan, dom(a), codom(b)))
     end
     o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability)
-    _validate_composite(o, (A, B); no_forgetting=no_forgetting)
-    return o, [_cocone_leg(f) for f in cocone[]]
+    cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    _validate_composite(o, (A, B), cocone_legs; no_forgetting=no_forgetting)
+    return o, cocone_legs
 end
 
 # The components of a cocone map on the parts that carry a semantics.
@@ -281,7 +293,8 @@ end
 # renamed after their partners in `A` (`B` itself when nothing is renamed), whose apex the
 # second map leaves.
 function _glue_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
-                      along::AbstractVector{<:Pair{Symbol,Symbol}}, no_forgetting::Bool=true)
+                      along::AbstractVector{<:Pair{Symbol,Symbol}},
+                      no_forgetting::Bool=true)
     validate(A)
     validate(B)
     foreach(_require_attributes, (output_space(A), input_space(B)))
@@ -349,8 +362,9 @@ function _glue_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
     o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids),
                              vcat(A.input_observability, B.input_observability[keep_b]),
                              vcat(A.output_observability[keep_a], B.output_observability))
-    _validate_composite(o, (A, B); no_forgetting=no_forgetting)
-    return o, [_cocone_leg(f) for f in cocone[]], [A, B′]
+    cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    _validate_composite(o, (A, B′), cocone_legs; no_forgetting=no_forgetting)
+    return o, cocone_legs, [A, B′]
 end
 
 # Tensor
@@ -392,8 +406,9 @@ function _otimes_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
     end
     o = OpenInfluenceDiagram(C, vcat(A.input_observability, B.input_observability),
                              vcat(A.output_observability, B.output_observability))
-    _validate_composite(o, (A, B); unique=false, no_forgetting=no_forgetting)
-    return o, [_cocone_leg(f) for f in cocone[]]
+    cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    _validate_composite(o, (A, B), cocone_legs; unique=false, no_forgetting=no_forgetting)
+    return o, cocone_legs
 end
 
 ⊗(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram) = otimes(A, B)
@@ -476,9 +491,14 @@ flag; the colimit joins them into one variable, since both ports name it, and an
 on either junction carries that junction's flag. Whether a decision may read the variable
 is then decided on the composite by rule 3, and rule 6 is checked as for `compose`.
 
-The apex is the colimit computed by Catlab's `oapply` for structured multicospans. The
-inputs of the result are the outer-port variables without a generator (a mechanism or a
-decision) and its outputs the others, in outer-port order, each with its junction's flag.
+The apex is the colimit computed by Catlab's `oapply` for structured multicospans. Outer
+ports are classified into inputs and outputs in outer-port order, each keeping its
+junction's observability flag: an outer port on a generated variable (a mechanism or a
+decision) is an output; an outer port on a generator-free (exogenous) variable is an output
+if its junction touches only box output ports (for example the output side of `id(X)` or a
+pass-through variable) or if that exogenous variable has already been recorded as an input,
+and otherwise is an input. Thus `id(X)` and pass-through variables place the exogenous
+variable once in `inputs` and in `outputs` for each output-side outer port.
 Undirected diagrams cannot express the typed-interface rule, so with `validate = true` each
 diagram is validated first and the composite afterwards, as for
 [`compose`](@ref compose(::OpenInfluenceDiagram, ::OpenInfluenceDiagram)) but without
@@ -509,12 +529,15 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
     unbundled = map(_unbundle, diagrams)
     junction_feet = Dict{Int,VariableSpace}()
     junction_flags = Dict{Int,Symbol}()
-    for (b, (m, flags)) in zip(boxes(uwd), unbundled)
+    junction_has_in = Dict{Int,Bool}()
+    junction_has_out = Dict{Int,Bool}()
+    for (b, diag, (m, flags)) in zip(boxes(uwd), diagrams, unbundled)
         ps = ports(uwd, b)
         length(ps) == length(feet(m)) ||
             throw(InterfaceMismatchError(:length, b, length(feet(m)), length(ps),
                                          "oapply: interface variables of diagram $b vs ports of box $b"))
-        for (p, f, fl) in zip(ps, feet(m), flags)
+        n_in = length(input_variables(diag))
+        for (idx, (p, f, fl)) in enumerate(zip(ps, feet(m), flags))
             j = junction(uwd, p)
             context = "oapply: junction $j (box $b, port $p)"
             if haskey(junction_feet, j)
@@ -526,9 +549,17 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
             else
                 junction_feet[j] = f
                 junction_flags[j] = fl
+                junction_has_in[j] = false
+                junction_has_out[j] = false
+            end
+            if idx <= n_in
+                junction_has_in[j] = true
+            else
+                junction_has_out[j] = true
             end
         end
     end
+    outer_junctions = Int[]
     outer_flags = Symbol[]
     for p in parts(uwd, :OuterPort)
         j = junction(uwd, p; outer=true)
@@ -536,6 +567,7 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
             throw(InterfaceMismatchError(:missing_junction, j, _junction_name(uwd, j),
                                          nothing,
                                          "oapply: outer port $p is wired to junction $j$(_junction_suffix(uwd, j)), which no box touches"))
+        push!(outer_junctions, j)
         push!(outer_flags, junction_flags[j])
     end
     cocone = Ref{Any}(nothing)
@@ -546,11 +578,32 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
     end
     P = apex(R)
     outer = Int[only(_variable_component(leg)) for leg in legs(R)]
-    is_input = [!_has_generator(P, v) for v in outer]
-    o = OpenInfluenceDiagram(_cospan(P, outer[is_input], outer[.!is_input]),
-                             outer_flags[is_input], outer_flags[.!is_input])
-    validate && _validate_composite(o, diagrams; unique=false, no_forgetting=no_forgetting)
-    return o, [_cocone_leg(f) for f in cocone[]]
+    in_ids = Int[]
+    out_ids = Int[]
+    in_flags = Symbol[]
+    out_flags = Symbol[]
+    seen_in = Set{Int}()
+    for (v, j, fl) in zip(outer, outer_junctions, outer_flags)
+        if _has_generator(P, v)
+            push!(out_ids, v)
+            push!(out_flags, fl)
+        elseif junction_has_out[j] && !junction_has_in[j]
+            push!(out_ids, v)
+            push!(out_flags, fl)
+        elseif !(v in seen_in)
+            push!(seen_in, v)
+            push!(in_ids, v)
+            push!(in_flags, fl)
+        else
+            push!(out_ids, v)
+            push!(out_flags, fl)
+        end
+    end
+    o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids), in_flags, out_flags)
+    cocone_legs = [_cocone_leg(f) for f in cocone[]]
+    validate && _validate_composite(o, diagrams, cocone_legs; unique=false,
+                                    no_forgetting=no_forgetting)
+    return o, cocone_legs
 end
 
 function oapply(uwd::UndirectedWiringDiagram,

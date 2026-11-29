@@ -212,8 +212,12 @@ Per-foot flags matter for a pass-through variable, one on both feet:
   Composites are validated again, so a decision downstream still cannot read the variable
   when a composite's input foot hides it: `compose(R, B)`, with `R` revealing `X` to a
   decision of `B` that reads it, fails rule 3 on the composite, because `X` is a hidden
-  input of `R ⋅ B`; composed after a component that generates `X`, it is internal and
-  legal.
+  input of `R ⋅ B`; composed after a component `G` that generates `X`, `compose(compose(G,
+  R), B)` makes `X` internal and legal. Note that this makes `compose` bracket-sensitive
+  (non-associative) in the presence of pass-through revelation; to preserve associative
+  composition under rule 3 without bracketing constraints, model observation with an
+  explicit chance/sensor mechanism generating a new observed variable rather than a
+  pass-through reveal.
 
 With `validate = true` the typed-interface rule is checked (see
 [`validate`](@ref validate(::OpenInfluenceDiagram))) and the first violation thrown. An

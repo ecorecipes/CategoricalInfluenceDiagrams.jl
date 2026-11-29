@@ -56,22 +56,30 @@ function _restrict(σ::Strategy, ds::AbstractVector{Symbol})
     return Strategy(Dict{Symbol,AbstractPolicy}(d => σ[d] for d in ds if haskey(σ, d)))
 end
 
-# The evidence of a chain split by component: the part of `ev` on each component's apex.
-# Evidence on a shared boundary variable goes to both sides, which changes nothing, since an
-# indicator is idempotent. A name on no component raises `UnknownVariableError`.
+# The evidence of a chain partitioned by component: each variable of `ev` is assigned to
+# the earliest component whose apex contains it, so evidence on a shared boundary variable
+# is applied exactly once (hard indicators are idempotent, whereas soft likelihood evidence
+# would be squared if duplicated to both sides). A name on no component raises
+# `UnknownVariableError`.
 function _component_evidence(components::AbstractVector{<:OpenInfluenceDiagram}, evidence)
     evidence === nothing && return [nothing for _ in components]
     ev = _evidence(_chain_composite(components, false), evidence)
-    return [_Evidence(x => s for (x, s) in ev if has_variable(apex(o), x))
-            for o in components]
+    split = [_Evidence() for _ in components]
+    for (x, s) in ev
+        i = findfirst(o -> has_variable(apex(o), x), components)
+        split[i][x] = s
+    end
+    return split
 end
 
 # Whether the chain is valued given evidence: evidence in a component or a context that
 # carries evidence mass (a state prior or an effect continuation).
-_conditional_mode(evidence, prior, continuation) = (evidence !== nothing &&
-                                                    !isempty(evidence)) ||
-                                                   prior isa RewardKernel ||
-                                                   continuation isa RewardKernel
+function _conditional_mode(evidence, prior, continuation)
+    return (evidence !== nothing &&
+            !isempty(evidence)) ||
+           prior isa RewardKernel ||
+           continuation isa RewardKernel
+end
 
 # A prior or state on `X` as a state reward kernel `I → X`, an effect or continuation on `Y`
 # as an effect reward kernel `Y → I`.
@@ -107,7 +115,8 @@ end
 
 # The contexts of the reward kernels `rs` of a chain: the forward pass of boundary laws and
 # the backward pass of value functions; given evidence, of states and effects.
-function _chain_contexts(rs::AbstractVector{<:RewardKernel}, prior, continuation, atol::Real;
+function _chain_contexts(rs::AbstractVector{<:RewardKernel}, prior, continuation,
+                         atol::Real;
                          conditional::Bool=false)
     conditional && return _chain_states_effects(rs, prior, continuation, atol)
     n = length(rs)
@@ -150,16 +159,19 @@ otherwise). `σ` is restricted to each component's decisions and interpreted wit
 [`interpret`](@ref interpret(::OpenInfluenceDiagram, ::AbstractDict, ::AbstractDict, ::Strategy)),
 whose keywords and errors apply.
 
-With `evidence` (ADR 0021: hard evidence on variables of the chain, split among the
-components whose apex has them, so evidence on a shared boundary variable goes to both
-sides), or with a chain context that carries evidence (a [`RewardKernel`](@ref) state
+With `evidence` (ADR 0021: hard or soft/likelihood evidence on variables of the chain,
+partitioned across components so each variable's evidence is assigned to the earliest
+component whose apex contains it and applied exactly once — hard indicator evidence is
+idempotent on a shared boundary, whereas soft likelihood evidence must not be duplicated),
+or with a chain context that carries evidence (a [`RewardKernel`](@ref) state
 `prior` or effect `continuation`), the contexts are reward kernels: `μᵢ` the state
 `I → inputs` of [`boundary_state`](@ref), which carries the evidence and the reward
 upstream, and `cᵢ` the effect `outputs → I` of [`continuation_effect`](@ref), which
 carries the evidence and the value downstream. Then
 `conditional_value(components[i], …, σ; prior = μᵢ, continuation = cᵢ, evidence = eᵢ)` is
-exactly the whole chain's expected utility given all of the evidence, for every `i`. A
-variable of the evidence on no component raises `UnknownVariableError`.
+exactly the whole chain's expected utility given all of the evidence, for every `i`, where
+`eᵢ` is the evidence assigned to component `i`. A variable of the evidence on no component
+raises `UnknownVariableError`.
 """
 function component_contexts(components::AbstractVector{<:OpenInfluenceDiagram},
                             kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
@@ -245,8 +257,8 @@ function _perfect_regret(o::OpenInfluenceDiagram, r::RewardKernel, kernels::Abst
     return maximum(1:n) do x
         δ = zeros(n)
         δ[x] = 1.0
-        contextual_optimize(o, kernels, utilities; prior=δ, continuation=c,
-                            kw...).expected_utility - current[x]
+        return contextual_optimize(o, kernels, utilities; prior=δ, continuation=c,
+                                   kw...).expected_utility - current[x]
     end
 end
 
@@ -323,15 +335,20 @@ function best_response_dynamics(components::AbstractVector{<:OpenInfluenceDiagra
     whole = _chain_composite(components, no_forgetting)
     evs = _component_evidence(components, evidence)
     conditional = _conditional_mode(evidence, prior, continuation)
-    value(σ) = (conditional ? conditional_value : contextual_value)(whole, kernels, utilities,
+    function value(σ)
+        return (conditional ? conditional_value : contextual_value)(whole, kernels,
+                                                                    utilities,
                                                                     σ; prior=prior,
                                                                     continuation=continuation,
                                                                     evidence=evidence,
                                                                     atol=atol,
                                                                     max_states=max_states)
-    interpret_all(σ) = [interpret(o, kernels, utilities, _restrict(σ, ds); evidence=e,
-                                  atol=atol, max_states=max_states)
-                        for (o, ds, e) in zip(components, names, evs)]
+    end
+    function interpret_all(σ)
+        return [interpret(o, kernels, utilities, _restrict(σ, ds); evidence=e,
+                          atol=atol, max_states=max_states)
+                for (o, ds, e) in zip(components, names, evs)]
+    end
     values = [value(σ)]
     changed = Int[]
     rounds, converged = 0, false
@@ -344,7 +361,8 @@ function best_response_dynamics(components::AbstractVector{<:OpenInfluenceDiagra
             ctx = _chain_contexts(rs, prior, continuation, atol; conditional=conditional)[i]
             current = _context_value(rs[i], ctx, conditional, atol)
             best = _best_response(components[i], kernels, utilities, ctx, evs[i];
-                                  max_policies=max_policies, atol=atol, max_states=max_states)
+                                  max_policies=max_policies, atol=atol,
+                                  max_states=max_states)
             best.expected_utility > current + tol || continue
             others = [d for d in keys(σ) if !(d in names[i])]
             σ = merge_strategies(_restrict(σ, others), _restrict(best.strategy, names[i]))
@@ -494,9 +512,11 @@ function policy_regrets(components::AbstractVector{<:OpenInfluenceDiagram},
     τ = _tied(σ, groups, spaces)
     evs = _component_evidence(components, evidence)
     conditional = _conditional_mode(evidence, prior, continuation)
-    interpret_part(i, strategy) = interpret(components[i], kernels, utilities, strategy;
-                                            evidence=evs[i], atol=atol,
-                                            max_states=max_states)
+    function interpret_part(i, strategy)
+        return interpret(components[i], kernels, utilities, strategy;
+                         evidence=evs[i], atol=atol,
+                         max_states=max_states)
+    end
     rs = [interpret_part(i, _restrict(τ, names[i])) for i in eachindex(components)]
     ctx = _chain_contexts(rs, prior, continuation, atol; conditional=conditional)
     if conditional
@@ -622,18 +642,21 @@ function shared_policy_search(components::AbstractVector{<:OpenInfluenceDiagram}
         for (d, rows) in zip(heads, pick)
             I, A = spaces[d]
             t = reduce(hcat, (columns[d][c] for c in rows); init=zeros(length(A), 0))
-            ps[d] = StochasticPolicy(d, FiniteKernel(I, A, reshape(t, size(A)..., size(I)...);
-                                                     check=false))
+            ps[d] = StochasticPolicy(d,
+                                     FiniteKernel(I, A, reshape(t, size(A)..., size(I)...);
+                                                  check=false))
         end
         σ = Strategy(ps)
         tied = _tied(σ, groups, spaces)
         if conditional
-            iszero(evidence_mass(whole, kernels, utilities, tied; prior=prior,
-                                 continuation=continuation, evidence=evidence, atol=atol,
-                                 max_states=max_states)) && continue
-            v = conditional_value(whole, kernels, utilities, tied; prior=prior,
+            v = try
+                conditional_value(whole, kernels, utilities, tied; prior=prior,
                                   continuation=continuation, evidence=evidence, atol=atol,
                                   max_states=max_states)
+            catch e
+                e isa ImpossibleEvidenceError || rethrow()
+                continue
+            end
         else
             v = contextual_value(whole, kernels, utilities, tied; prior=prior,
                                  continuation=continuation, atol=atol,

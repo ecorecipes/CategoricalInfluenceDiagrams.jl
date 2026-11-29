@@ -34,13 +34,15 @@ continue_with(chain, p) = Strategy(:X1 => columns_policy(chain[1], :X1, [1 - p, 
 
 # The value of the tied chain, the derivative of the driver's value `4p - 3p²` towards
 # continuing and towards exiting, and the regret they give.
-drive_value(chain, ks, us, σ) =
-    contextual_value(compose(chain...), ks, us,
-                     Strategy(:X1 => σ[:X1],
-                              :X2 => StochasticPolicy(:X2,
-                                                      FiniteKernel(FiniteSpace(),
-                                                                   FiniteSpace(:X2, DRIVE),
-                                                                   policy_kernel(σ[:X1]).table))))
+function drive_value(chain, ks, us, σ)
+    return contextual_value(compose(chain...), ks, us,
+                            Strategy(:X1 => σ[:X1],
+                                     :X2 => StochasticPolicy(:X2,
+                                                             FiniteKernel(FiniteSpace(),
+                                                                          FiniteSpace(:X2,
+                                                                                      DRIVE),
+                                                                          policy_kernel(σ[:X1]).table))))
+end
 drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
 
 @testset "shared policies" begin
@@ -103,7 +105,8 @@ drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
         rchain = [first_part, third_part]
         for _ in 1:5
             p = rand(rng)
-            rks = Dict{Symbol,FiniteKernel}(:H => state(FiniteSpace(:H, [:a, :b]), [p, 1 - p]))
+            rks = Dict{Symbol,FiniteKernel}(:H => state(FiniteSpace(:H, [:a, :b]),
+                                                        [p, 1 - p]))
             rus = Dict{Symbol,AbstractUtility}(:U1 => TabularUtility([ax(:H), ax(:D1)],
                                                                      randn(rng, 2, 2)),
                                                :U2 => TabularUtility([ax(:H), ax(:D1),
@@ -111,8 +114,10 @@ drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
                                                                      randn(rng, 2, 2, 2)))
             q = rand(rng, 2)
             head(t) = Strategy(:D1 => columns_policy(rchain[1], :D1, t))
-            tied(t) = Strategy(:D1 => columns_policy(rchain[1], :D1, t),
-                               :D2 => columns_policy(rchain[2], :D2, t))
+            function tied(t)
+                return Strategy(:D1 => columns_policy(rchain[1], :D1, t),
+                                :D2 => columns_policy(rchain[2], :D2, t))
+            end
             whole = compose(rchain...)
             t0 = [q[1] 1-q[2]; 1-q[1] q[2]]
             σ = head(t0)
@@ -125,7 +130,8 @@ drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
                 π = zeros(2, 2)
                 π[a1, 1] = 1
                 π[a2, 2] = 1
-                (contextual_value(whole, rks, rus, tied((1 - h) .* t0 .+ h .* π)) - base) / h
+                return (contextual_value(whole, rks, rus, tied((1 - h) .* t0 .+ h .* π)) -
+                        base) / h
             end
             @test r[:D1] ≈ maximum(derivs) atol = 1e-4
             # Untied, each regret is the exact gain of changing that decision alone.
@@ -135,7 +141,8 @@ drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
                 others = Strategy(Dict{Symbol,AbstractPolicy}(k => untied[k]
                                                               for k in keys(untied)
                                                               if k != d))
-                gain = maximum(contextual_value(whole, rks, rus, merge_strategies(others, τ))
+                gain = maximum(contextual_value(whole, rks, rus,
+                                                merge_strategies(others, τ))
                                for τ in all_deterministic_strategies(apex(rchain[part]))) -
                        base
                 @test ru[d] ≈ gain atol = 1e-12
@@ -163,8 +170,10 @@ drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
         for _ in 1:5
             p = rand(rng)
             o = rand(rng, 2, 2)
-            rks = Dict{Symbol,FiniteKernel}(:H => state(FiniteSpace(:H, [:a, :b]), [p, 1 - p]),
-                                            :O => FiniteKernel(FiniteSpace([ax(:D1), ax(:D2)]),
+            rks = Dict{Symbol,FiniteKernel}(:H => state(FiniteSpace(:H, [:a, :b]),
+                                                        [p, 1 - p]),
+                                            :O => FiniteKernel(FiniteSpace([ax(:D1),
+                                                                            ax(:D2)]),
                                                                FiniteSpace(ax(:O)),
                                                                permutedims(cat(o, 1 .- o;
                                                                                dims=3),
@@ -175,20 +184,23 @@ drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
                                                                      randn(rng, 2, 2)))
             q = rand(rng, 2)
             t0 = [q[1] 1-q[2]; 1-q[1] q[2]]
-            tied(t) = Strategy(:D1 => columns_policy(rchain[1], :D1, t),
-                               :D2 => columns_policy(rchain[2], :D2, t))
+            function tied(t)
+                return Strategy(:D1 => columns_policy(rchain[1], :D1, t),
+                                :D2 => columns_policy(rchain[2], :D2, t))
+            end
             ev = :O => :a
             cv(t) = conditional_value(whole, rks, rus, tied(t); evidence=ev)
             h = 1e-6
             derivs(πs) = maximum(map(πs) do π
-                                     (cv((1 - h) .* t0 .+ h .* π) - cv(t0)) / h
+                                     return (cv((1 - h) .* t0 .+ h .* π) - cv(t0)) / h
                                  end)
             vertices = vec([begin
                                 π = zeros(2, 2)
                                 π[a1, 1] = 1
                                 π[a2, 2] = 1
                                 π
-                            end for a1 in 1:2, a2 in 1:2])
+                            end
+                            for a1 in 1:2, a2 in 1:2])
             r = policy_regrets(rchain, rks, rus,
                                Strategy(:D1 => columns_policy(rchain[1], :D1, t0));
                                shared=[[:D1, :D2]], evidence=ev)
@@ -197,9 +209,13 @@ drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
             ru = policy_regrets(rchain, rks, rus, tied(t0); evidence=ev)
             for (d, part) in ((:D1, 1), (:D2, 2))
                 other = d === :D1 ? :D2 : :D1
-                cvd(t) = conditional_value(whole, rks, rus,
-                                           Strategy(d => columns_policy(rchain[part], d, t),
-                                                    other => tied(t0)[other]); evidence=ev)
+                function cvd(t)
+                    return conditional_value(whole, rks, rus,
+                                             Strategy(d => columns_policy(rchain[part], d,
+                                                                          t),
+                                                      other => tied(t0)[other]);
+                                             evidence=ev)
+                end
                 fd = maximum((cvd((1 - h) .* t0 .+ h .* π) - cvd(t0)) / h for π in vertices)
                 @test ru[d] ≈ max(0.0, fd) atol = 1e-4
             end
@@ -210,6 +226,31 @@ drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
         end
     end
 
+    @testset "shared_policy_search respects ADR 0014 underflow fallback" begin
+        axR = FiniteAxis(:Rare, [:a, :b])
+        axE = FiniteAxis(:Echo, [:e, :f])
+        axD = FiniteAxis(:Act, [:lo, :hi])
+        c1 = Open(influence_diagram(:Rare => [:a, :b], :Act => [:lo, :hi];
+                                    mechanisms=[:Rare => ()],
+                                    decisions=[:Act => Symbol[]],
+                                    utilities=[:U => :Act], closed=false);
+                  outputs=[:Rare])
+        c2 = Open(influence_diagram(:Rare => [:a, :b], :Echo => [:e, :f];
+                                    mechanisms=[:Echo => :Rare], closed=false);
+                  inputs=[:Rare])
+        ks_u = Dict{Symbol,FiniteKernel}(:Rare => state(FiniteSpace(axR), [1e-200, 1.0]),
+                                         :Echo => FiniteKernel(FiniteSpace(axR),
+                                                               FiniteSpace(axE),
+                                                               [1e-200 0.0; 1.0 1.0]))
+        us_u = Dict{Symbol,AbstractUtility}(:U => TabularUtility([axD], [1.0, 5.0]))
+        # Binary64 evidence mass underflows to 0.0 (1e-400), yet exact mass is positive.
+        @test evidence_mass(compose(c1, c2), ks_u, us_u,
+                            Strategy(:Act => ConstantPolicy(:hi));
+                            evidence=:Echo => :e) == 0.0
+        sol = shared_policy_search([c1, c2], ks_u, us_u; grid=2, evidence=:Echo => :e)
+        @test sol.value ≈ 5.0
+    end
+
     @testset "errors" begin
         σ = continue_with(chain, 0.5)
         @test_throws ArgumentError policy_regrets(chain, ks, us, σ; shared=[[:X1, :Z]])
@@ -217,7 +258,8 @@ drive_regret(p) = max((1 - p) * (4 - 6p), -p * (4 - 6p))
         @test_throws ArgumentError policy_regrets(chain, ks, us, σ; shared=[Symbol[]])
         both = Strategy(:X1 => σ[:X1], :X2 => columns_policy(chain[2], :X2, [0.5, 0.5]))
         @test_throws ArgumentError policy_regrets(chain, ks, us, both; shared=tie)
-        @test_throws ArgumentError is_policy_equilibrium(chain, ks, us, σ; shared=tie, tol=-1)
+        @test_throws ArgumentError is_policy_equilibrium(chain, ks, us, σ; shared=tie,
+                                                         tol=-1)
         @test_throws ArgumentError shared_policy_search(chain, ks, us; shared=tie, grid=0)
         @test_throws PolicySearchTooLargeError shared_policy_search(chain, ks, us; grid=10,
                                                                     max_strategies=10)
