@@ -93,28 +93,31 @@ unlabel_influence_diagram(o::OpenInfluenceDiagram) = unlabel_influence_diagram(a
 _base_id(id::AbstractInfluenceDiagram) = id
 _base_id(o::OpenInfluenceDiagram) = apex(o)
 
-# Edge-type registry for InfluenceDiagram type nets (GC-safe, keyed by objectid)
-################################################################################
+# Edge-type registry for InfluenceDiagram type nets (bounded FIFO keyed by objectid; avoids WeakRef on immutable ACSets)
+########################################################################################################################
 
 const _IDEdgeMaps = NamedTuple{(:input, :info, :utility_input, :precedence),
                                NTuple{4,Dict{Symbol,Int}}}
 
-const _ID_EDGE_TYPE_REGISTRY = Dict{UInt,Tuple{WeakRef,_IDEdgeMaps}}()
+const _ID_EDGE_TYPE_REGISTRY = Dict{UInt,_IDEdgeMaps}()
+const _ID_EDGE_TYPE_ORDER = UInt[]
+const _ID_EDGE_TYPE_LIMIT = 4096
 
 function _register_id_edge_types!(type_net::InfluenceDiagram, maps::_IDEdgeMaps)
-    for (k, (wr, _)) in collect(_ID_EDGE_TYPE_REGISTRY)
-        wr.value === nothing && delete!(_ID_EDGE_TYPE_REGISTRY, k)
+    key = objectid(type_net)
+    if !haskey(_ID_EDGE_TYPE_REGISTRY, key)
+        push!(_ID_EDGE_TYPE_ORDER, key)
+        if length(_ID_EDGE_TYPE_ORDER) > _ID_EDGE_TYPE_LIMIT
+            delete!(_ID_EDGE_TYPE_REGISTRY, popfirst!(_ID_EDGE_TYPE_ORDER))
+        end
     end
-    _ID_EDGE_TYPE_REGISTRY[objectid(type_net)] = (WeakRef(type_net), maps)
+    _ID_EDGE_TYPE_REGISTRY[key] = maps
     return type_net
 end
 
 function _id_edge_type_maps(type_net::InfluenceDiagram)
     entry = get(_ID_EDGE_TYPE_REGISTRY, objectid(type_net), nothing)
-    if entry !== nothing
-        wr, maps = entry
-        wr.value === type_net && return maps
-    end
+    entry !== nothing && return entry
     return (input=Dict{Symbol,Int}(), info=Dict{Symbol,Int}(),
             utility_input=Dict{Symbol,Int}(), precedence=Dict{Symbol,Int}())
 end
@@ -405,7 +408,7 @@ function _pick_id_edge(candidates::Vector{Int}, edge_map::Dict{Symbol,Int},
     end
     rev = Dict(v => k for (k, v) in edge_map)
     names = [get(rev, c, c) for c in candidates]
-    throw(ArgumentError("$what: ambiguous parallel edges $names from :$src_label to :$tgt_label; specify edge types explicitly"))
+    return throw(ArgumentError("$what: ambiguous parallel edges $names from :$src_label to :$tgt_label; specify edge types explicitly"))
 end
 
 function _lookup_named_or_id(id_part::Int, name::Symbol, mapping)
@@ -512,14 +515,14 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
             eid = _resolve_edge_type_id(edge_maps.input, override, nparts(type_net, :Input),
                                         "typed_influence_diagram")
             subpart(type_net, eid, :input_variable) == src_t &&
-                subpart(type_net, eid, :input_mechanism) == tgt_m ||
+            subpart(type_net, eid, :input_mechanism) == tgt_m ||
                 throw(ArgumentError("typed_influence_diagram: causal edge :$(variable_name(id, sv)) => :$(variable_name(id, tv)) is incompatible with assigned edge type $(repr(override))"))
             imap[e] = eid
         else
             candidates = Int[eB
                              for eB in parts(type_net, :Input)
                              if subpart(type_net, eB, :input_variable) == src_t &&
-                                subpart(type_net, eB, :input_mechanism) == tgt_m]
+                subpart(type_net, eB, :input_mechanism) == tgt_m]
             tname = variable_name(type_net, vmap[tv])
             imap[e] = _pick_id_edge(candidates, edge_maps.input, default_edge_type,
                                     (:within, Symbol(:within_, tname), :local),
@@ -560,14 +563,14 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
                                         nparts(type_net, :InformationInput),
                                         "typed_influence_diagram")
             subpart(type_net, eid, :information_variable) == src_t &&
-                subpart(type_net, eid, :information_decision) == tgt_d ||
+            subpart(type_net, eid, :information_decision) == tgt_d ||
                 throw(ArgumentError("typed_influence_diagram: information edge :$(variable_name(id, sv)) => :$(decision_name(id, d)) is incompatible with assigned info type $(repr(override))"))
             infomap[e] = eid
         else
             candidates = Int[eB
                              for eB in parts(type_net, :InformationInput)
                              if subpart(type_net, eB, :information_variable) == src_t &&
-                                subpart(type_net, eB, :information_decision) == tgt_d]
+                subpart(type_net, eB, :information_decision) == tgt_d]
             d_tname = decision_name(type_net, tgt_d)
             infomap[e] = _pick_id_edge(candidates, edge_maps.info, default_edge_type,
                                        (:within, Symbol(:within_, d_tname), :info_within,
@@ -616,14 +619,14 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
                                         nparts(type_net, :UtilityInput),
                                         "typed_influence_diagram")
             subpart(type_net, eid, :utility_variable) == src_t &&
-                subpart(type_net, eid, :utility_node) == tgt_u ||
+            subpart(type_net, eid, :utility_node) == tgt_u ||
                 throw(ArgumentError("typed_influence_diagram: utility edge :$(variable_name(id, sv)) => :$(utility_name(id, u)) is incompatible with assigned utility edge type $(repr(override))"))
             uimap[e] = eid
         else
             candidates = Int[eB
                              for eB in parts(type_net, :UtilityInput)
                              if subpart(type_net, eB, :utility_variable) == src_t &&
-                                subpart(type_net, eB, :utility_node) == tgt_u]
+                subpart(type_net, eB, :utility_node) == tgt_u]
             u_tname = utility_name(type_net, tgt_u)
             uimap[e] = _pick_id_edge(candidates, edge_maps.utility_input, nothing,
                                      (:within, Symbol(:within_, u_tname), :local),
@@ -645,14 +648,14 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
                                         nparts(type_net, :DecisionPrecedence),
                                         "typed_influence_diagram")
             subpart(type_net, pid, :earlier) == et &&
-                subpart(type_net, pid, :later) == lt ||
+            subpart(type_net, pid, :later) == lt ||
                 throw(ArgumentError("typed_influence_diagram: precedence :$(decision_name(id, e_d)) => :$(decision_name(id, l_d)) is incompatible with assigned precedence type $(repr(override))"))
             pmap[p] = pid
         else
             candidates = Int[pB
                              for pB in parts(type_net, :DecisionPrecedence)
                              if subpart(type_net, pB, :earlier) == et &&
-                                subpart(type_net, pB, :later) == lt]
+                subpart(type_net, pB, :later) == lt]
             e_tname, l_tname = decision_name(type_net, et), decision_name(type_net, lt)
             pmap[p] = _pick_id_edge(candidates, edge_maps.precedence, nothing,
                                     (:prec_within, Symbol(:prec_within_, e_tname), :within),
@@ -856,7 +859,9 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
                 push_e!(u, u)
             end
         else
-            for u in get(nodes_by_type, src_t, Int[]), v in get(nodes_by_type, tgt_t, Int[])
+            for u in get(nodes_by_type, src_t, Int[]), v in
+                                                       get(nodes_by_type, tgt_t, Int[])
+
                 push_e!(u, v)
             end
         end
@@ -903,13 +908,14 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
             if no_forgetting && decision_order === :sequential && src_t == local_tid
                 for i in 1:(length(local_node_ids) - 1),
                     j in (i + 1):length(local_node_ids)
-
                     u, v = local_node_ids[i], local_node_ids[j]
                     haskey(node_dec, (v, tgt_dB)) && push_e!(u, node_dec[(v, tgt_dB)])
                 end
             end
         else
-            for u in get(nodes_by_type, src_t, Int[]), d in get(decs_by_type, tgt_dB, Int[])
+            for u in get(nodes_by_type, src_t, Int[]), d in
+                                                       get(decs_by_type, tgt_dB, Int[])
+
                 push_e!(u, d)
             end
         end
@@ -956,7 +962,6 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
         else
             for v in get(nodes_by_type, src_t, Int[]),
                 u in get(utils_by_type, tgt_uB, Int[])
-
                 push_e!(v, u)
             end
         end
@@ -1364,7 +1369,7 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
         validate &&
             BayesianNetworks.validate(out_open;
                                       unique_names=_unique_named(base_id) &&
-                                          _unique_named(strata_id))
+                                                   _unique_named(strata_id))
         return StratifiedInfluenceDiagram(out_open, pb, proj1, proj2, type_net,
                                           variable_map, mechanism_map, decision_map,
                                           utility_map, sep_str)
@@ -1375,7 +1380,7 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
                           variables(base_id))
         BayesianNetworks.validate(strat_id; closed=base_closed,
                                   unique_names=_unique_named(base_id) &&
-                                      _unique_named(strata_id))
+                                               _unique_named(strata_id))
     end
     return StratifiedInfluenceDiagram(strat_id, pb, proj1, proj2, type_net, variable_map,
                                       mechanism_map, decision_map, utility_map, sep_str)
@@ -1496,9 +1501,10 @@ function stratify(diag::Union{InfluenceDiagram,OpenInfluenceDiagram},
                                                                           coupling)) :
              Dict{Symbol,Vector{Pair{Symbol,Symbol}}}()
     ic_dict = has_info_coupled ?
-              Dict{Symbol,Vector{Pair{Symbol,Symbol}}}(:info_coupled => collect(Pair{Symbol,
-                                                                                     Symbol},
-                                                                                info_coupling)) :
+              Dict{Symbol,Vector{Pair{Symbol,Symbol}}}(:info_coupled =>
+                                                           collect(Pair{Symbol,
+                                                                        Symbol},
+                                                                   info_coupling)) :
               Dict{Symbol,Vector{Pair{Symbol,Symbol}}}()
     shared_nodes = has_shared ?
                    Pair{Symbol,Symbol}[_fresh_shared_node_name(strata) => :regional] :
@@ -1548,7 +1554,7 @@ function _resolve_utility_weight(base_uname::Symbol, stratum_k::Symbol, strat_un
             throw(ArgumentError("lift_utilities: weight for ($base_uname, $stratum_k) must be a finite real, got $(repr(w))"))
         return w
     end
-    throw(ArgumentError("lift_utilities: unsupported weights type $(typeof(weights))"))
+    return throw(ArgumentError("lift_utilities: unsupported weights type $(typeof(weights))"))
 end
 
 function _resolve_base_utility(base_uname::Symbol, stratum_k::Symbol, strat_uname::Symbol,
@@ -1564,7 +1570,7 @@ function _resolve_base_utility(base_uname::Symbol, stratum_k::Symbol, strat_unam
     elseif haskey(utilities, base_uname)
         return utilities[base_uname]
     end
-    throw(MissingUtilityError(base_uname, NoRef()))
+    return throw(MissingUtilityError(base_uname, NoRef()))
 end
 
 function _scale_tabular_utility(axes::Vector{FiniteAxis}, table::AbstractArray{T},
