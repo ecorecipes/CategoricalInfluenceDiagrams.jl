@@ -41,8 +41,8 @@ root = "CertificateMain"
 name = "check_composition"
 root = "CompositionMain"
 
-# SA-Pass shadow modules (conformance/sapass), built by the runner, not by default.
+# ShadowBench SA-PASS semantic-alignment shadow modules (`make shadows`).
 [[lean_lib]]
 name = "Shadows"
 srcDir = "."
-globs = ["CategoricalInfluenceDiagramsProofs.Shadows.*"]
+globs = ["CategoricalInfluenceDiagramsProofs.Shadows.+"]

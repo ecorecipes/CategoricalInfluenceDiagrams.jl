@@ -53,7 +53,10 @@ sources += sorted(Path("CategoricalInfluenceDiagramsProofs").rglob("*.lean"))
 for source in sources:
     code = lean_code(source.read_text())
     forbidden = re.search(
-        r"\b(?:sorry|admit|axiom|unsafe|native_decide|implemented_by|extern)\b|#eval", code
+        r"\b(?:sorry|admit|axiom|unsafe|native_decide|aesop|implemented_by|extern|run_tac)\b"
+        r"|#eval|\bdecide\s+\+native\b|^\s*import\s+Mathlib\s*$",
+        code,
+        re.MULTILINE,
     )
     if forbidden:
         raise SystemExit(f"Forbidden source construct in {source}: {forbidden.group()}")
@@ -64,8 +67,9 @@ if not expected:
     raise SystemExit("Empty expected #print axioms inventory")
 found = {}
 for name, axioms, independent in re.findall(
-    r"'([^']+)' depends on axioms: \[([^\]]*)\]|'([^']+)' does not depend on any axioms",
+    r"^'([^\n]+)'\s+depends\s+on\s+axioms:\s*\[([^\]]*)\]|^'([^\n]+)'\s+does\s+not\s+depend\s+on\s+any\s+axioms",
     text,
+    re.MULTILINE,
 ):
     found[name or independent] = set(re.findall(r"[\w.]+", axioms))
 allowed = {"propext", "Classical.choice", "Quot.sound"}

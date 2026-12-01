@@ -62,6 +62,9 @@ jobs:
       - name: Audit theorem dependencies
         working-directory: CategoricalInfluenceDiagrams.jl/proofs
         run: make audit
+      - name: SA-PASS semantic alignment shadows
+        working-directory: CategoricalInfluenceDiagrams.jl/proofs
+        run: make shadows
       - name: Check the reward-certificate fixtures
         working-directory: CategoricalInfluenceDiagrams.jl/proofs
         run: make check-certificates

@@ -1,4 +1,4 @@
-.PHONY: build cache audit check-certificates check-compositions docs mdgen html pdf clean
+.PHONY: build cache audit shadows check-certificates check-compositions docs mdgen html pdf clean
 
 LIB := CategoricalInfluenceDiagramsProofs
 TITLE := Open Influence Diagrams: Proofs
@@ -27,6 +27,11 @@ audit:
 	@cat .lake/audit.log
 	python3 scripts/audit.py .lake/audit.log
 	python3 scripts/test_audit.py
+
+# ShadowBench SA-PASS semantic-alignment shadows
+shadows:
+	lake build Shadows --wfail
+	python3 scripts/check_shadows.py
 
 # Decode and check every reward-certificate fixture (ADR 0019) and compare each outcome with
 # certificate-fixtures/EXPECTED.md: positives accepted, negatives rejected at the stated stage.

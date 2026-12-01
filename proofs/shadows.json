@@ -1,0 +1,235 @@
+{
+  "schema": "shadowbench-sa-pass/1",
+  "reference": "https://arxiv.org/html/2608.29270v1",
+  "library": "CategoricalInfluenceDiagramsProofs",
+  "claims": [
+    {
+      "id": "cid.serial-composition",
+      "module": "SerialComposition",
+      "shadows": 3,
+      "informal_claim": "Reward kernels form a category: serial composition (K1, W1) ; (K2, W2) = (K1 K2, W1 K2 + K1 W2) is associative and has the identity (id, 0) as a two-sided unit."
+    },
+    {
+      "id": "cid.tensor",
+      "module": "TensorLaw",
+      "shadows": 2,
+      "informal_claim": "The tensor (K1 otimes K2, W1 otimes K2 + K1 otimes W2) of reward kernels is a functor satisfying the interchange law and sending identities to the identity."
+    },
+    {
+      "id": "cid.finrew-instances",
+      "module": "FinRewInstances",
+      "shadows": 4,
+      "informal_claim": "Reward kernels with stochastic probability component form a symmetric monoidal copy-discard category, FinRew, with associator, unitors, symmetry, copy, and discard lifted from FinStoch with zero reward."
+    },
+    {
+      "id": "cid.discard-not-natural",
+      "module": "DiscardNatural",
+      "shadows": 2,
+      "informal_claim": "Discard lifted with zero reward is natural for exactly the reward kernels whose probability component is normalised and whose reward from every input sums to zero, so it is not natural in general."
+    },
+    {
+      "id": "cid.functoriality",
+      "module": "Functoriality",
+      "shadows": 3,
+      "informal_claim": "For a fixed deterministic strategy, the interpretation of open influence diagrams sends serial composition to composition of reward kernels, identities to (id, 0), and tensor to the tensor of reward kernels."
+    },
+    {
+      "id": "cid.contextual-identity",
+      "module": "ContextualIdentity",
+      "shadows": 3,
+      "informal_claim": "For reward kernels with a normalised suffix probability component, and hence for all open influence diagrams under a fixed strategy, EU_{f;g}(mu, c) = EU_f(mu, c_g) = L_f + EU_g(nu_f, c)."
+    },
+    {
+      "id": "cid.isolated-obstruction",
+      "module": "IsolatedObstruction",
+      "shadows": 4,
+      "informal_claim": "In the isolated-optimisation obstruction witness, every pair of separately optimal components composes to expected utility 1 while the joint optimum is 4."
+    },
+    {
+      "id": "cid.hidden-obstruction",
+      "module": "HiddenObstruction",
+      "shadows": 4,
+      "informal_claim": "Against the boundary law of the isolated-optimal prefix, every legal suffix policy has value 1, while maximising pointwise at each boundary state yields value 2 via a selector that reads the hidden variable and is not a legal policy."
+    },
+    {
+      "id": "cid.certificate-sound",
+      "module": "CertificateSound",
+      "shadows": 5,
+      "informal_claim": "If the reward-certificate checker accepts a decoded certificate at tolerance tau, its network is valid, no decision reads an input flagged hidden, the flat boundary index is a bijection onto the cells of K, and every recorded K and W cell is within tau of interpret sigma f."
+    },
+    {
+      "id": "cid.certificate-decode",
+      "module": "CertificateDecode",
+      "shadows": 4,
+      "informal_claim": "The reward-certificate JSON decoder succeeds on a parsed value with certificate c if and only if the value matches c's layout key for key across the nine top-level keys, reading the network and utility scope rows via CategoricalBayesianNetworks' record readers."
+    },
+    {
+      "id": "cid.lens-functor",
+      "module": "LensFunctor",
+      "shadows": 3,
+      "informal_claim": "The lens of a reward kernel, with boundary law pushforward and continuation value pullback, sends serial composition with a normalised suffix to lens composition and the identity to the identity lens."
+    },
+    {
+      "id": "cid.game-category",
+      "module": "GameCategory",
+      "shadows": 3,
+      "informal_claim": "Serial composition of open games is associative and unital on equilibria: a strategy of three games in series is an equilibrium under either bracketing if and only if each game's strategy is an equilibrium in its lens-transported context."
+    },
+    {
+      "id": "cid.game-nash",
+      "module": "GameNash",
+      "shadows": 2,
+      "informal_claim": "For two decision games in series, a pair of strategies is an equilibrium if and only if neither component can raise the composite's expected utility by changing its own strategy alone."
+    },
+    {
+      "id": "cid.game-optimum",
+      "module": "GameOptimum",
+      "shadows": 3,
+      "informal_claim": "Every strategy that maximises expected utility in a context is an equilibrium there, for every game built from decision games and identities by serial composition."
+    },
+    {
+      "id": "cid.game-coordination",
+      "module": "GameCoordination",
+      "shadows": 3,
+      "informal_claim": "An equilibrium need not be optimal: in a two-decision coordination witness where the later decision does not observe the earlier one, an equilibrium attains value 1 whereas the optimum is 2."
+    },
+    {
+      "id": "cid.obstruction-equilibria",
+      "module": "ObstructionEquilibria",
+      "shadows": 3,
+      "informal_claim": "In the obstruction witness, the open-game equilibria are exactly the strategies taking the early action, and each attains the joint optimum 4."
+    },
+    {
+      "id": "cid.evidence-functor",
+      "module": "EvidenceFunctor",
+      "shadows": 4,
+      "informal_claim": "Weighting the fixed-strategy interpretation of open influence diagrams by a generator likelihood sends serial composition to reward-kernel composition and tensor to reward-kernel tensor, and the constant unit likelihood recovers the unweighted interpretation."
+    },
+    {
+      "id": "cid.evidence-lens",
+      "module": "EvidenceLens",
+      "shadows": 4,
+      "informal_claim": "Carrying evidence mass, the backward action of reward kernels on effects and forward action on states are functorial without any normalisation hypothesis, and evidence mass and evidence-weighted value agree on both sides of a reward kernel."
+    },
+    {
+      "id": "cid.evidence-contextual",
+      "module": "EvidenceContext",
+      "shadows": 2,
+      "informal_claim": "For any two reward kernels, normalised or not, the composite's expected utility equals the prefix's value against the suffix's effect, and its conditional value equals the conditional value of the pushed-forward state against the pulled-back effect."
+    },
+    {
+      "id": "cid.observe-idempotent",
+      "module": "ObserveIdempotent",
+      "shadows": 3,
+      "informal_claim": "Hard evidence on a boundary, given by the diagonal indicator with zero reward, is idempotent and commutes with other hard evidence."
+    },
+    {
+      "id": "cid.local-normalisation",
+      "module": "LocalNormalisation",
+      "shadows": 3,
+      "informal_claim": "Normalising each component on its own evidence before composing is unsound: in a binary witness worth 1 when true with evidence nine times likelier when true, the true conditional value is 9/10 whereas locally normalised components yield 1/2."
+    },
+    {
+      "id": "cid.behaviour-functor",
+      "module": "BehaviourFunctor",
+      "shadows": 4,
+      "informal_claim": "For a behavioural strategy, the interpretation of open influence diagrams sends serial composition to reward-kernel composition, identities to (id, 0), and tensor to reward-kernel tensor, and deterministic strategies agree with their point-mass behavioural interpretations."
+    },
+    {
+      "id": "cid.mixture-sufficiency",
+      "module": "MixtureSufficiency",
+      "shadows": 2,
+      "informal_claim": "A convex mixture of reward kernels has expected utility at most that of one of its components, and under nonnegative masses with zero value at zero mass has conditional value at most that of a positive-mass component."
+    },
+    {
+      "id": "cid.absent-minded",
+      "module": "AbsentMinded",
+      "shadows": 3,
+      "informal_claim": "In the absent-minded driver with a shared policy, continuing with probability 2/3 achieves 4/3 whereas either deterministic policy achieves at most 1; with separate policies, the deterministic pair (continue, exit) achieves the global optimum 4."
+    },
+    {
+      "id": "cid.game-tensor",
+      "module": "GameTensorProduct",
+      "shadows": 3,
+      "informal_claim": "For two decision games under a product prior, a pair of strategies is an equilibrium of their tensor if and only if neither factor can raise the composite's expected utility by changing its strategy alone."
+    },
+    {
+      "id": "cid.tensor-correlated",
+      "module": "TensorCorrelated",
+      "shadows": 3,
+      "informal_claim": "Under a correlated prior on two equal binary inputs with matching-output payoff, the first factor's best responses are exactly the copy policy, yet no factor-local context of input prior and output continuation has exactly that policy as its equilibria."
+    },
+    {
+      "id": "cid.perfect-equilibrium",
+      "module": "PerfectRefines",
+      "shadows": 2,
+      "informal_claim": "A strategy optimal from every input state is a best response under every nonnegative prior, and the perfect equilibria of two perfect games in series are characterised by backward induction."
+    },
+    {
+      "id": "cid.threat-witness",
+      "module": "ThreatWitness",
+      "shadows": 3,
+      "informal_claim": "In a sequential threat witness, not acting against an untested refusal is an equilibrium worth 1, whereas the perfect equilibria are exactly the strategies that act and cooperate, attaining the optimum 4."
+    },
+    {
+      "id": "cid.composition-certificate",
+      "module": "CompositionSound",
+      "shadows": 2,
+      "informal_claim": "If the composition checker accepts a composition certificate at tolerance tau, the parts' interfaces align and the decoded composite's exact K and W tables lie within explicit tau-dependent bounds of the reward-kernel composite of the decoded parts."
+    },
+    {
+      "id": "cid.tensor-certificate",
+      "module": "TensorSound",
+      "shadows": 2,
+      "informal_claim": "If the tensor checker accepts a tensor certificate at tolerance tau, the composite's interfaces are the parts' side by side and its exact K and W tables lie within explicit tau-dependent bounds of the reward-kernel tensor of the decoded parts."
+    },
+    {
+      "id": "cid.single-decision",
+      "module": "SingleDecision",
+      "shadows": 2,
+      "informal_claim": "Every finite stochastic kernel is a convex mixture of its deterministic rules, so a single randomised decision placed in a serial context beside other wires never beats the best deterministic rule."
+    },
+    {
+      "id": "cid.kuhn",
+      "module": "Kuhn",
+      "shadows": 2,
+      "informal_claim": "When no two decision generators of an open influence diagram share a label, every behavioural strategy is matched in expected utility and in positive-mass conditional value given evidence by some deterministic strategy."
+    },
+    {
+      "id": "cid.syntax-functor",
+      "module": "SyntaxFunctor",
+      "shadows": 2,
+      "informal_claim": "Isomorphic open influence diagrams have identical semantics under every behavioural and deterministic strategy, yielding a functor into FinRew from the category of open influence diagrams up to isomorphism."
+    },
+    {
+      "id": "cid.shared-first-order",
+      "module": "SharedFirstOrder",
+      "shadows": 1,
+      "informal_claim": "At an optimum of a policy shared by two uses in series, the first-order gains from changing each use alone towards another policy sum to at most zero."
+    },
+    {
+      "id": "cid.per-use-gains",
+      "module": "PerUseGains",
+      "shadows": 1,
+      "informal_claim": "In the absent-minded driver at the shared optimum of continuing with probability 2/3, continuing for sure at the first junction alone gains 2/3 and at the second junction alone loses 2/3."
+    },
+    {
+      "id": "cid.colimit-certificate",
+      "module": "ColimitSound",
+      "shadows": 2,
+      "informal_claim": "If the colimit checker accepts a colimit certificate, the decoded composite's exact probability and reward tables equal the exact consistent junction sums of the parts' probability products and product-rule rewards."
+    },
+    {
+      "id": "cid.syntax-monoidal",
+      "module": "SyntaxMonoidal",
+      "shadows": 2,
+      "informal_claim": "Open influence diagrams up to isomorphism with serial composition and tensor form a symmetric monoidal category, and for every behavioural strategy the semantics is a braided strong monoidal functor into FinRew."
+    },
+    {
+      "id": "cid.shared-first-order-conditional",
+      "module": "SharedFirstOrderConditional",
+      "shadows": 1,
+      "informal_claim": "Given evidence of positive mass, at an optimum of the conditional value of a policy shared by two uses in series, the first-order changes in conditional value from changing each use alone towards another policy sum to at most zero."
+    }
+  ]
+}
