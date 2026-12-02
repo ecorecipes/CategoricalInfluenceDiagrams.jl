@@ -18,42 +18,58 @@ using CategoricalInfluenceDiagrams
 using InfluenceDiagrams: InfluenceDiagrams
 using Catlab.Programs: @relation
 
-const CERTIFICATE_FIXTURE_DIR = normpath(joinpath(@__DIR__, "..", "proofs",
-                                                  "certificate-fixtures"))
-const COMPOSITION_FIXTURE_DIR = normpath(joinpath(@__DIR__, "..", "proofs",
-                                                  "composition-fixtures"))
+const CERTIFICATE_FIXTURE_DIR = normpath(
+    joinpath(
+        @__DIR__, "..", "proofs",
+        "certificate-fixtures"
+    )
+)
+const COMPOSITION_FIXTURE_DIR = normpath(
+    joinpath(
+        @__DIR__, "..", "proofs",
+        "composition-fixtures"
+    )
+)
 
 # Chance kernels keyed by target variable name, so that one table source serves the pieces
 # of a split and the composite.
 function certificate_kernels(m)
-    return Dict{Symbol,FiniteKernel}(x => kernel(m, x) for x in chance_names(syntax(m)))
+    return Dict{Symbol, FiniteKernel}(x => kernel(m, x) for x in chance_names(syntax(m)))
 end
 
 # The umbrella problem of `InfluenceDiagrams.umbrella_model` split at {Weather, Forecast}:
 # the chance half exports the weather (hidden) and the forecast (observed), and the
 # decision half imports both.
 function certificate_umbrella_chance()
-    id = influence_diagram(:Weather => [:sunny, :rainy],
-                           :Forecast => [:sunny, :cloudy, :rainy];
-                           mechanisms=[:Weather => (), :Forecast => :Weather], closed=false)
-    return Open(id; outputs=[:Weather, :Forecast], observed=[:Forecast])
+    id = influence_diagram(
+        :Weather => [:sunny, :rainy],
+        :Forecast => [:sunny, :cloudy, :rainy];
+        mechanisms = [:Weather => (), :Forecast => :Weather], closed = false
+    )
+    return Open(id; outputs = [:Weather, :Forecast], observed = [:Forecast])
 end
 
 function certificate_umbrella_decision()
-    id = influence_diagram(:Weather => [:sunny, :rainy],
-                           :Forecast => [:sunny, :cloudy, :rainy],
-                           :Umbrella => [:take, :leave];
-                           decisions=[:Umbrella => :Forecast],
-                           utilities=[:U => (:Weather, :Umbrella)], closed=false)
-    return Open(id; inputs=[:Weather, :Forecast], observed=[:Forecast])
+    id = influence_diagram(
+        :Weather => [:sunny, :rainy],
+        :Forecast => [:sunny, :cloudy, :rainy],
+        :Umbrella => [:take, :leave];
+        decisions = [:Umbrella => :Forecast],
+        utilities = [:U => (:Weather, :Umbrella)], closed = false
+    )
+    return Open(id; inputs = [:Weather, :Forecast], observed = [:Forecast])
 end
 
 # Leave the umbrella unless the forecast is rain.
 function certificate_umbrella_strategy()
     forecast = FiniteAxis(:Forecast, [:sunny, :cloudy, :rainy])
     umbrella = FiniteAxis(:Umbrella, [:take, :leave])
-    return Strategy(:Umbrella => DeterministicPolicy(:Umbrella, [forecast], umbrella,
-                                                     [:leave, :leave, :take]))
+    return Strategy(
+        :Umbrella => DeterministicPolicy(
+            :Umbrella, [forecast], umbrella,
+            [:leave, :leave, :take]
+        )
+    )
 end
 
 # The umbrella's exact tables, keyed as `exact_tables` wants them: chance cells by
@@ -62,11 +78,11 @@ end
 function certificate_umbrella_companions(c)
     id = apex(c)
     mech(x) = only(incident(id, variable_id(id, x), :target))
-    exact = Dict{Any,Rational{Int}}()
+    exact = Dict{Any, Rational{Int}}()
     for (s, q) in enumerate((7 // 10, 3 // 10))
         exact[(:chance, mech(:Weather), (s - 1,))] = q
     end
-    forecast = [7//10 1//5 1//10; 3//20 1//4 3//5]
+    forecast = [7 // 10 1 // 5 1 // 10; 3 // 20 1 // 4 3 // 5]
     for w in 1:2, f in 1:3
         exact[(:chance, mech(:Forecast), (w - 1, f - 1))] = forecast[w, f]
     end
@@ -80,20 +96,24 @@ end
 
 # `InfluenceDiagrams.two_stage_diagram` (test, then drill) split after the test result.
 function certificate_two_stage_test()
-    id = influence_diagram(:Oil => [:dry, :wet], :Test => [:test, :skip],
-                           :Result => [:pos, :neg, :none];
-                           mechanisms=[:Oil => (), :Result => (:Oil, :Test)],
-                           decisions=[:Test => Symbol[]], utilities=[:TestCost => :Test],
-                           closed=false)
-    return Open(id; outputs=[:Oil, :Test, :Result], observed=[:Test, :Result])
+    id = influence_diagram(
+        :Oil => [:dry, :wet], :Test => [:test, :skip],
+        :Result => [:pos, :neg, :none];
+        mechanisms = [:Oil => (), :Result => (:Oil, :Test)],
+        decisions = [:Test => Symbol[]], utilities = [:TestCost => :Test],
+        closed = false
+    )
+    return Open(id; outputs = [:Oil, :Test, :Result], observed = [:Test, :Result])
 end
 
 function certificate_two_stage_drill()
-    id = influence_diagram(:Oil => [:dry, :wet], :Test => [:test, :skip],
-                           :Result => [:pos, :neg, :none], :Drill => [:drill, :dont];
-                           decisions=[:Drill => (:Test, :Result)],
-                           utilities=[:Payoff => (:Oil, :Drill)], closed=false)
-    return Open(id; inputs=[:Oil, :Test, :Result], observed=[:Test, :Result])
+    id = influence_diagram(
+        :Oil => [:dry, :wet], :Test => [:test, :skip],
+        :Result => [:pos, :neg, :none], :Drill => [:drill, :dont];
+        decisions = [:Drill => (:Test, :Result)],
+        utilities = [:Payoff => (:Oil, :Drill)], closed = false
+    )
+    return Open(id; inputs = [:Oil, :Test, :Result], observed = [:Test, :Result])
 end
 
 # The optimal strategy (expected utility 21): test, and drill exactly on a positive result.
@@ -101,9 +121,13 @@ function certificate_two_stage_strategy()
     test = FiniteAxis(:Test, [:test, :skip])
     result = FiniteAxis(:Result, [:pos, :neg, :none])
     drill = FiniteAxis(:Drill, [:drill, :dont])
-    return Strategy(:Test => ConstantPolicy(:test),
-                    :Drill => DeterministicPolicy(:Drill, [test, result], drill,
-                                                  [:drill :dont :dont; :dont :dont :drill]))
+    return Strategy(
+        :Test => ConstantPolicy(:test),
+        :Drill => DeterministicPolicy(
+            :Drill, [test, result], drill,
+            [:drill :dont :dont; :dont :dont :drill]
+        )
+    )
 end
 
 # The two-stage composite's exact tables, keyed as `exact_tables` wants them (see
@@ -112,13 +136,15 @@ function certificate_two_stage_companions(c)
     id = apex(c)
     mech(x) = only(incident(id, variable_id(id, x), :target))
     util(x) = only(u for u in parts(id, :Utility) if utility_name(id, u) == x)
-    exact = Dict{Any,Rational{Int}}()
+    exact = Dict{Any, Rational{Int}}()
     for s in 0:1
         exact[(:chance, mech(:Oil), (s,))] = 1 // 2
     end
     # (Oil, Test, Result): a test reports the oil, no test reports nothing.
-    result = Dict((0, 0) => (3 // 10, 7 // 10, 0 // 1), (1, 0) => (4 // 5, 1 // 5, 0 // 1),
-                  (0, 1) => (0 // 1, 0 // 1, 1 // 1), (1, 1) => (0 // 1, 0 // 1, 1 // 1))
+    result = Dict(
+        (0, 0) => (3 // 10, 7 // 10, 0 // 1), (1, 0) => (4 // 5, 1 // 5, 0 // 1),
+        (0, 1) => (0 // 1, 0 // 1, 1 // 1), (1, 1) => (0 // 1, 0 // 1, 1 // 1)
+    )
     for ((o, t), row) in result, (r, q) in enumerate(row)
         exact[(:chance, mech(:Result), (o, t, r - 1))] = q
     end
@@ -135,19 +161,31 @@ end
 # A relay: the oil passes through (observed on input, hidden on output), a report of it is
 # written twice (a copied output), and an action reads the report and is scored on the oil.
 function certificate_relay()
-    id = influence_diagram(:Oil => [:dry, :wet], :Report => [:good, :bad],
-                           :Act => [:go, :stop];
-                           mechanisms=[:Report => :Oil], decisions=[:Act => :Report],
-                           utilities=[:Gain => (:Oil, :Act)], closed=false)
-    o = Open(id; inputs=[:Oil], outputs=[:Oil, :Report, :Report],
-             observed=(inputs=[:Oil], outputs=[:Report]))
+    id = influence_diagram(
+        :Oil => [:dry, :wet], :Report => [:good, :bad],
+        :Act => [:go, :stop];
+        mechanisms = [:Report => :Oil], decisions = [:Act => :Report],
+        utilities = [:Gain => (:Oil, :Act)], closed = false
+    )
+    o = Open(
+        id; inputs = [:Oil], outputs = [:Oil, :Report, :Report],
+        observed = (inputs = [:Oil], outputs = [:Report])
+    )
     oil, report = FiniteAxis(:Oil, [:dry, :wet]), FiniteAxis(:Report, [:good, :bad])
     act = FiniteAxis(:Act, [:go, :stop])
-    kernels = Dict{Symbol,FiniteKernel}(:Report => FiniteKernel(FiniteSpace(oil),
-                                                                FiniteSpace(report),
-                                                                [0.2 0.9; 0.8 0.1]))
-    utilities = Dict{Symbol,AbstractUtility}(:Gain => TabularUtility([oil, act],
-                                                                     [-5.0 0.0; 12.0 0.0]))
+    kernels = Dict{Symbol, FiniteKernel}(
+        :Report => FiniteKernel(
+            FiniteSpace(oil),
+            FiniteSpace(report),
+            [0.2 0.9; 0.8 0.1]
+        )
+    )
+    utilities = Dict{Symbol, AbstractUtility}(
+        :Gain => TabularUtility(
+            [oil, act],
+            [-5.0 0.0; 12.0 0.0]
+        )
+    )
     σ = Strategy(:Act => DeterministicPolicy(:Act, [report], act, [:go, :stop]))
     return o, kernels, utilities, σ
 end
@@ -157,9 +195,9 @@ function certificate_relay_companions(o)
     id = apex(o)
     mech = only(incident(id, variable_id(id, :Report), :target))
     gain = only(parts(id, :Utility))
-    exact = Dict{Any,Rational{Int}}()
+    exact = Dict{Any, Rational{Int}}()
     # (Oil, Report): P(good | dry) = 1/5, P(good | wet) = 9/10.
-    report = [1//5 4//5; 9//10 1//10]
+    report = [1 // 5 4 // 5; 9 // 10 1 // 10]
     for oil in 1:2, r in 1:2
         exact[(:chance, mech, (oil - 1, r - 1))] = report[oil, r]
     end
@@ -174,25 +212,39 @@ end
 # rational, so that binary64 rows sum to exactly one, and integer utilities, so that K and W
 # are exact too. The weather is a hidden input and the forecast an observed output.
 function certificate_dyadic()
-    id = influence_diagram(:Weather => [:sunny, :rainy],
-                           :Forecast => [:sunny, :cloudy, :rainy],
-                           :Umbrella => [:take, :leave];
-                           mechanisms=[:Forecast => :Weather],
-                           decisions=[:Umbrella => :Forecast],
-                           utilities=[:U => (:Weather, :Umbrella)], closed=false)
-    o = Open(id; inputs=[:Weather], outputs=[:Forecast], observed=[:Forecast])
+    id = influence_diagram(
+        :Weather => [:sunny, :rainy],
+        :Forecast => [:sunny, :cloudy, :rainy],
+        :Umbrella => [:take, :leave];
+        mechanisms = [:Forecast => :Weather],
+        decisions = [:Umbrella => :Forecast],
+        utilities = [:U => (:Weather, :Umbrella)], closed = false
+    )
+    o = Open(id; inputs = [:Weather], outputs = [:Forecast], observed = [:Forecast])
     weather = FiniteAxis(:Weather, [:sunny, :rainy])
     forecast = FiniteAxis(:Forecast, [:sunny, :cloudy, :rainy])
     umbrella = FiniteAxis(:Umbrella, [:take, :leave])
     # Outputs first: column w is P(Forecast | Weather = w).
-    table = [1/2 1/8; 1/4 1/4; 1/4 5/8]
-    kernels = Dict{Symbol,FiniteKernel}(:Forecast => FiniteKernel(FiniteSpace(weather),
-                                                                  FiniteSpace(forecast),
-                                                                  table))
-    utilities = Dict{Symbol,AbstractUtility}(:U => TabularUtility([weather, umbrella],
-                                                                  [20.0 100.0; 70.0 0.0]))
-    σ = Strategy(:Umbrella => DeterministicPolicy(:Umbrella, [forecast], umbrella,
-                                                  [:leave, :take, :take]))
+    table = [1 / 2 1 / 8; 1 / 4 1 / 4; 1 / 4 5 / 8]
+    kernels = Dict{Symbol, FiniteKernel}(
+        :Forecast => FiniteKernel(
+            FiniteSpace(weather),
+            FiniteSpace(forecast),
+            table
+        )
+    )
+    utilities = Dict{Symbol, AbstractUtility}(
+        :U => TabularUtility(
+            [weather, umbrella],
+            [20.0 100.0; 70.0 0.0]
+        )
+    )
+    σ = Strategy(
+        :Umbrella => DeterministicPolicy(
+            :Umbrella, [forecast], umbrella,
+            [:leave, :take, :take]
+        )
+    )
     return o, kernels, utilities, σ
 end
 
@@ -207,40 +259,58 @@ function certificate_fixtures()
     closed = compose(certificate_umbrella_chance(), certificate_umbrella_decision())
     om = InfluenceDiagrams.two_stage_model()
     two = compose(certificate_two_stage_test(), certificate_two_stage_drill())
-    return ["umbrella-decision.json" =>
-                export_reward_certificate(certificate_umbrella_decision(),
-                                          uk, uu,
-                                          certificate_umbrella_strategy();
-                                          description="the decision half of the umbrella split, with Forecast observed on input"),
-            "umbrella-closed.json" => export_reward_certificate(closed, uk, uu,
-                                                                certificate_umbrella_strategy();
-                                                                description="the umbrella split composed back: empty interfaces, K = [1], W = [EU]"),
-            "two-stage-composite.json" => export_reward_certificate(two,
-                                                                    certificate_kernels(om),
-                                                                    bound_utilities(om),
-                                                                    certificate_two_stage_strategy();
-                                                                    description="the oil wildcatter composed from its test and drill pieces, under the optimal strategy"),
-            "relay.json" => export_reward_certificate(certificate_relay()...;
-                                                      description="a pass-through variable and a copied output"),
-            "dyadic.json" => export_reward_certificate(certificate_dyadic()...;
-                                                       description="dyadic chance tables: binary64 rows sum to exactly one"),
-            "umbrella-rational.json" => export_reward_certificate(closed, uk, uu,
-                                                                  certificate_umbrella_strategy();
-                                                                  numeric_mode=:rational_exact,
-                                                                  exact_tables=certificate_umbrella_companions(closed),
-                                                                  description="the closed umbrella with exact rational companions"),
-            "two-stage-rational.json" => export_reward_certificate(two,
-                                                                   certificate_kernels(om),
-                                                                   bound_utilities(om),
-                                                                   certificate_two_stage_strategy();
-                                                                   numeric_mode=:rational_exact,
-                                                                   exact_tables=certificate_two_stage_companions(two),
-                                                                   description="the oil wildcatter composite with exact rational companions"),
-            "relay-rational.json" => let (o, k, u, σ) = certificate_relay()
-                export_reward_certificate(o, k, u, σ; numeric_mode=:rational_exact,
-                                          exact_tables=certificate_relay_companions(o),
-                                          description="the relay with exact rational companions")
-            end]
+    return [
+        "umbrella-decision.json" =>
+            export_reward_certificate(
+            certificate_umbrella_decision(),
+            uk, uu,
+            certificate_umbrella_strategy();
+            description = "the decision half of the umbrella split, with Forecast observed on input"
+        ),
+        "umbrella-closed.json" => export_reward_certificate(
+            closed, uk, uu,
+            certificate_umbrella_strategy();
+            description = "the umbrella split composed back: empty interfaces, K = [1], W = [EU]"
+        ),
+        "two-stage-composite.json" => export_reward_certificate(
+            two,
+            certificate_kernels(om),
+            bound_utilities(om),
+            certificate_two_stage_strategy();
+            description = "the oil wildcatter composed from its test and drill pieces, under the optimal strategy"
+        ),
+        "relay.json" => export_reward_certificate(
+            certificate_relay()...;
+            description = "a pass-through variable and a copied output"
+        ),
+        "dyadic.json" => export_reward_certificate(
+            certificate_dyadic()...;
+            description = "dyadic chance tables: binary64 rows sum to exactly one"
+        ),
+        "umbrella-rational.json" => export_reward_certificate(
+            closed, uk, uu,
+            certificate_umbrella_strategy();
+            numeric_mode = :rational_exact,
+            exact_tables = certificate_umbrella_companions(closed),
+            description = "the closed umbrella with exact rational companions"
+        ),
+        "two-stage-rational.json" => export_reward_certificate(
+            two,
+            certificate_kernels(om),
+            bound_utilities(om),
+            certificate_two_stage_strategy();
+            numeric_mode = :rational_exact,
+            exact_tables = certificate_two_stage_companions(two),
+            description = "the oil wildcatter composite with exact rational companions"
+        ),
+        "relay-rational.json" => let (o, k, u, σ) = certificate_relay()
+            export_reward_certificate(
+                o, k, u, σ; numeric_mode = :rational_exact,
+                exact_tables = certificate_relay_companions(o),
+                description = "the relay with exact rational companions"
+            )
+        end,
+    ]
 end
 
 # The companions `exact` of the diagram `from` (keyed by its part ids), restricted and rekeyed
@@ -249,12 +319,12 @@ end
 function remap_companions(exact, from::OpenInfluenceDiagram, to::OpenInfluenceDiagram)
     fid, tid = apex(from), apex(to)
     name(id, kind, p) = kind === :chance ? variable_name(id, subpart(id, p, :target)) :
-                        utility_name(id, p)
+        utility_name(id, p)
     function find(id, kind, nm)
         ps = kind === :chance ? parts(id, :Mechanism) : parts(id, :Utility)
         return [p for p in ps if name(id, kind, p) === nm]
     end
-    out = Dict{Any,Rational{Int}}()
+    out = Dict{Any, Rational{Int}}()
     for ((kind, p, coords), q) in exact
         hit = find(tid, kind, name(fid, kind, p))
         isempty(hit) || (out[(kind, only(hit), coords)] = q)
@@ -265,8 +335,10 @@ end
 # Three rational companions for a composition of `A` and `B`, from those of the composite.
 function composition_companions(A, B, exact_composite)
     C = compose(A, B)
-    return (left=remap_companions(exact_composite, C, A),
-            right=remap_companions(exact_composite, C, B), composite=exact_composite)
+    return (
+        left = remap_companions(exact_composite, C, A),
+        right = remap_companions(exact_composite, C, B), composite = exact_composite,
+    )
 end
 
 """
@@ -288,22 +360,30 @@ function composition_fixtures()
     om = InfluenceDiagrams.two_stage_model()
     T, D = certificate_two_stage_test(), certificate_two_stage_drill()
     two_exact = composition_companions(T, D, certificate_two_stage_companions(compose(T, D)))
-    umbrella = export_composition_certificate(A, B, uk, uu, certificate_umbrella_strategy();
-                                              numeric_mode=:rational_exact,
-                                              exact_tables=umbrella_exact,
-                                              description="the umbrella split")
-    swapped = CategoricalInfluenceDiagrams.OrderedDict{String,Any}("format" => umbrella["format"],
-                                      "left" => umbrella["right"],
-                                      "right" => umbrella["left"],
-                                      "composite" => umbrella["composite"])
+    umbrella = export_composition_certificate(
+        A, B, uk, uu, certificate_umbrella_strategy();
+        numeric_mode = :rational_exact,
+        exact_tables = umbrella_exact,
+        description = "the umbrella split"
+    )
+    swapped = CategoricalInfluenceDiagrams.OrderedDict{String, Any}(
+        "format" => umbrella["format"],
+        "left" => umbrella["right"],
+        "right" => umbrella["left"],
+        "composite" => umbrella["composite"]
+    )
     take = Strategy(:Umbrella => ConstantPolicy(:take))
-    other = export_reward_certificate(closed, uk, uu, take; numeric_mode=:rational_exact,
-                                      exact_tables=umbrella_exact.composite,
-                                      description="the umbrella split (composite, other strategy)")
-    mismatched = CategoricalInfluenceDiagrams.OrderedDict{String,Any}("format" => umbrella["format"],
-                                         "left" => umbrella["left"],
-                                         "right" => umbrella["right"],
-                                         "composite" => other)
+    other = export_reward_certificate(
+        closed, uk, uu, take; numeric_mode = :rational_exact,
+        exact_tables = umbrella_exact.composite,
+        description = "the umbrella split (composite, other strategy)"
+    )
+    mismatched = CategoricalInfluenceDiagrams.OrderedDict{String, Any}(
+        "format" => umbrella["format"],
+        "left" => umbrella["left"],
+        "right" => umbrella["right"],
+        "composite" => other
+    )
     # A tensor: the umbrella's decision part beside the relay, with distinct names.
     R, rk, ru, rσ = certificate_relay()
     tk = merge(uk, rk)
@@ -311,41 +391,61 @@ function composition_fixtures()
     tσ = merge_strategies(certificate_umbrella_strategy(), rσ)
     TC = otimes(B, R)
     relay_exact = certificate_relay_companions(R)
-    tensor_exact = (left=umbrella_exact.right, right=relay_exact,
-                    composite=merge(remap_companions(umbrella_exact.right, B, TC),
-                                    remap_companions(relay_exact, R, TC)))
-    tensor = export_tensor_certificate(B, R, tk, tu, tσ; numeric_mode=:rational_exact,
-                                       exact_tables=tensor_exact,
-                                       description="the umbrella decision beside the relay")
-    tensor_swapped = CategoricalInfluenceDiagrams.OrderedDict{String,Any}("format" => tensor["format"],
-                                                                         "left" => tensor["right"],
-                                                                         "right" => tensor["left"],
-                                                                         "composite" => tensor["composite"])
-    stop = merge_strategies(certificate_umbrella_strategy(),
-                            Strategy(:Act => ConstantPolicy(:stop)))
-    tensor_other = export_reward_certificate(TC, tk, tu, stop; numeric_mode=:rational_exact,
-                                             exact_tables=tensor_exact.composite,
-                                             description="the umbrella decision beside the relay (composite, other strategy)")
-    tensor_mismatched = CategoricalInfluenceDiagrams.OrderedDict{String,Any}("format" => tensor["format"],
-                                                                            "left" => tensor["left"],
-                                                                            "right" => tensor["right"],
-                                                                            "composite" => tensor_other)
-    return ["umbrella-rational.json" => umbrella,
-            "two-stage-rational.json" => export_composition_certificate(T, D,
-                                                                       certificate_kernels(om),
-                                                                       bound_utilities(om),
-                                                                       certificate_two_stage_strategy();
-                                                                       numeric_mode=:rational_exact,
-                                                                       exact_tables=two_exact,
-                                                                       description="the oil wildcatter split"),
-            "umbrella-binary64.json" => export_composition_certificate(A, B, uk, uu,
-                                                                      certificate_umbrella_strategy();
-                                                                      description="the umbrella split in binary64"),
-            "swapped.bad.json" => swapped,
-            "strategy.bad.json" => mismatched,
-            "tensor-rational.json" => tensor,
-            "tensor-swapped.bad.json" => tensor_swapped,
-            "tensor-strategy.bad.json" => tensor_mismatched]
+    tensor_exact = (
+        left = umbrella_exact.right, right = relay_exact,
+        composite = merge(
+            remap_companions(umbrella_exact.right, B, TC),
+            remap_companions(relay_exact, R, TC)
+        ),
+    )
+    tensor = export_tensor_certificate(
+        B, R, tk, tu, tσ; numeric_mode = :rational_exact,
+        exact_tables = tensor_exact,
+        description = "the umbrella decision beside the relay"
+    )
+    tensor_swapped = CategoricalInfluenceDiagrams.OrderedDict{String, Any}(
+        "format" => tensor["format"],
+        "left" => tensor["right"],
+        "right" => tensor["left"],
+        "composite" => tensor["composite"]
+    )
+    stop = merge_strategies(
+        certificate_umbrella_strategy(),
+        Strategy(:Act => ConstantPolicy(:stop))
+    )
+    tensor_other = export_reward_certificate(
+        TC, tk, tu, stop; numeric_mode = :rational_exact,
+        exact_tables = tensor_exact.composite,
+        description = "the umbrella decision beside the relay (composite, other strategy)"
+    )
+    tensor_mismatched = CategoricalInfluenceDiagrams.OrderedDict{String, Any}(
+        "format" => tensor["format"],
+        "left" => tensor["left"],
+        "right" => tensor["right"],
+        "composite" => tensor_other
+    )
+    return [
+        "umbrella-rational.json" => umbrella,
+        "two-stage-rational.json" => export_composition_certificate(
+            T, D,
+            certificate_kernels(om),
+            bound_utilities(om),
+            certificate_two_stage_strategy();
+            numeric_mode = :rational_exact,
+            exact_tables = two_exact,
+            description = "the oil wildcatter split"
+        ),
+        "umbrella-binary64.json" => export_composition_certificate(
+            A, B, uk, uu,
+            certificate_umbrella_strategy();
+            description = "the umbrella split in binary64"
+        ),
+        "swapped.bad.json" => swapped,
+        "strategy.bad.json" => mismatched,
+        "tensor-rational.json" => tensor,
+        "tensor-swapped.bad.json" => tensor_swapped,
+        "tensor-strategy.bad.json" => tensor_mismatched,
+    ]
 end
 
 """
@@ -366,61 +466,91 @@ function colimit_fixtures()
     closed = compose(A, B)
     exact = certificate_umbrella_companions(closed)
     σ = certificate_umbrella_strategy()
-    tables(C) = (parts=[remap_companions(exact, closed, p) for p in (A, B)],
-                 composite=remap_companions(exact, closed, C))
+    tables(C) = (
+        parts = [remap_companions(exact, closed, p) for p in (A, B)],
+        composite = remap_companions(exact, closed, C),
+    )
     along = [:Weather => :Weather, :Forecast => :Forecast]
-    composed = export_colimit_certificate(:compose, A, B, uk, uu, σ;
-                                          numeric_mode=:rational_exact,
-                                          exact_tables=tables(closed),
-                                          description="the umbrella split")
-    glued = export_colimit_certificate(:glue, A, B, uk, uu, σ; along=along,
-                                       numeric_mode=:rational_exact,
-                                       exact_tables=tables(glue(A, B; along=along)),
-                                       description="the umbrella split, glued")
+    composed = export_colimit_certificate(
+        :compose, A, B, uk, uu, σ;
+        numeric_mode = :rational_exact,
+        exact_tables = tables(closed),
+        description = "the umbrella split"
+    )
+    glued = export_colimit_certificate(
+        :glue, A, B, uk, uu, σ; along = along,
+        numeric_mode = :rational_exact,
+        exact_tables = tables(glue(A, B; along = along)),
+        description = "the umbrella split, glued"
+    )
     uwd = @relation (forecast,) begin
         chance(weather, forecast)
         decide(weather, forecast)
     end
-    applied = export_colimit_certificate(uwd, [A, B], uk, uu, σ;
-                                         numeric_mode=:rational_exact,
-                                         exact_tables=tables(oapply(uwd, [A, B])),
-                                         description="the umbrella split by a wiring diagram")
+    applied = export_colimit_certificate(
+        uwd, [A, B], uk, uu, σ;
+        numeric_mode = :rational_exact,
+        exact_tables = tables(oapply(uwd, [A, B])),
+        description = "the umbrella split by a wiring diagram"
+    )
     R, rk, ru, rσ = certificate_relay()
     relay_exact = certificate_relay_companions(R)
     bex = remap_companions(exact, closed, B)
     TC = otimes(B, R)
-    tensor = export_colimit_certificate(:otimes, B, R, merge(uk, rk), merge(uu, ru),
-                                        merge_strategies(σ, rσ);
-                                        numeric_mode=:rational_exact,
-                                        exact_tables=(parts=[bex, relay_exact],
-                                                      composite=merge(remap_companions(bex,
-                                                                                       B,
-                                                                                       TC),
-                                                                      remap_companions(relay_exact,
-                                                                                       R,
-                                                                                       TC))),
-                                        description="the umbrella decision beside the relay")
+    tensor = export_colimit_certificate(
+        :otimes, B, R, merge(uk, rk), merge(uu, ru),
+        merge_strategies(σ, rσ);
+        numeric_mode = :rational_exact,
+        exact_tables = (
+            parts = [bex, relay_exact],
+            composite = merge(
+                remap_companions(
+                    bex,
+                    B,
+                    TC
+                ),
+                remap_companions(
+                    relay_exact,
+                    R,
+                    TC
+                )
+            ),
+        ),
+        description = "the umbrella decision beside the relay"
+    )
     # The first leg with its first generator sent where the second part's first goes.
     leg = composed["legs"][1]
-    wrong = (variables=leg.variables,
-             generators=[composed["legs"][2].generators[1]; leg.generators[2:end]],
-             utilities=leg.utilities)
-    bad_legs = CategoricalInfluenceDiagrams.OrderedDict{String,Any}(k => v
-                                                                    for (k, v) in composed)
+    wrong = (
+        variables = leg.variables,
+        generators = [composed["legs"][2].generators[1]; leg.generators[2:end]],
+        utilities = leg.utilities,
+    )
+    bad_legs = CategoricalInfluenceDiagrams.OrderedDict{String, Any}(
+        k => v
+            for (k, v) in composed
+    )
     bad_legs["legs"] = [wrong, composed["legs"][2]]
     take = Strategy(:Umbrella => ConstantPolicy(:take))
-    bad_policy = CategoricalInfluenceDiagrams.OrderedDict{String,Any}(k => v
-                                                                      for (k, v) in composed)
-    bad_policy["composite"] = export_reward_certificate(closed, uk, uu, take;
-                                                        numeric_mode=:rational_exact,
-                                                        exact_tables=tables(closed).composite,
-                                                        description="the umbrella split (composite, other strategy)")
-    binary = export_colimit_certificate(:compose, A, B, uk, uu, σ;
-                                        description="the umbrella split in binary64")
-    return ["colimit-compose.json" => composed, "colimit-glue.json" => glued,
-            "colimit-oapply.json" => applied, "colimit-otimes.json" => tensor,
-            "colimit-legs.bad.json" => bad_legs, "colimit-policy.bad.json" => bad_policy,
-            "colimit-binary64.json" => binary]
+    bad_policy = CategoricalInfluenceDiagrams.OrderedDict{String, Any}(
+        k => v
+            for (k, v) in composed
+    )
+    bad_policy["composite"] = export_reward_certificate(
+        closed, uk, uu, take;
+        numeric_mode = :rational_exact,
+        exact_tables = tables(closed).composite,
+        description = "the umbrella split (composite, other strategy)"
+    )
+    binary = export_colimit_certificate(
+        :compose, A, B, uk, uu, σ;
+        description = "the umbrella split in binary64"
+    )
+    return [
+        "colimit-compose.json" => composed, "colimit-glue.json" => glued,
+        "colimit-oapply.json" => applied, "colimit-otimes.json" => tensor,
+        "colimit-legs.bad.json" => bad_legs, "colimit-policy.bad.json" => bad_policy,
+        "colimit-binary64.json" => binary,
+    ]
 end
 
 """
@@ -440,22 +570,30 @@ function certificate_fixture_comparable(text::AbstractString)
     return replace(text, r"\"julia_version\":\"[^\"]*\"" => "\"julia_version\":\"\"")
 end
 
-function write_certificate_fixtures(; check::Bool=false)
+function write_certificate_fixtures(; check::Bool = false)
     mkpath(CERTIFICATE_FIXTURE_DIR)
     mkpath(COMPOSITION_FIXTURE_DIR)
     stale = String[]
-    for (dir, (name, certificate)) in vcat([CERTIFICATE_FIXTURE_DIR => f
-                                            for f in certificate_fixtures()],
-                                           [COMPOSITION_FIXTURE_DIR => f
-                                            for f in composition_fixtures()],
-                                           [COMPOSITION_FIXTURE_DIR => f
-                                            for f in colimit_fixtures()])
+    for (dir, (name, certificate)) in vcat(
+            [
+                CERTIFICATE_FIXTURE_DIR => f
+                    for f in certificate_fixtures()
+            ],
+            [
+                COMPOSITION_FIXTURE_DIR => f
+                    for f in composition_fixtures()
+            ],
+            [
+                COMPOSITION_FIXTURE_DIR => f
+                    for f in colimit_fixtures()
+            ]
+        )
         path = joinpath(dir, name)
         bytes = certificate_fixture_bytes(certificate)
         if check
             isfile(path) &&
-            certificate_fixture_comparable(read(path, String)) ==
-            certificate_fixture_comparable(bytes) ||
+                certificate_fixture_comparable(read(path, String)) ==
+                certificate_fixture_comparable(bytes) ||
                 push!(stale, name)
         else
             write(path, bytes)
@@ -470,5 +608,5 @@ function write_certificate_fixtures(; check::Bool=false)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    write_certificate_fixtures(; check="--check" in ARGS)
+    write_certificate_fixtures(; check = "--check" in ARGS)
 end

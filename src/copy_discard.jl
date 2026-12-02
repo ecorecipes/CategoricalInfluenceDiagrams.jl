@@ -104,8 +104,10 @@ function Base.isapprox(a::RewardMorphism, b::RewardMorphism; kw...)
     return isapprox(a.kernel, b.kernel; kw...)
 end
 function Base.show(io::IO, m::RewardMorphism)
-    return print(io, "RewardMorphism(", axis_names(dom(m.kernel)), " → ",
-                 axis_names(codom(m.kernel)), ")")
+    return print(
+        io, "RewardMorphism(", axis_names(dom(m.kernel)), " → ",
+        axis_names(codom(m.kernel)), ")"
+    )
 end
 
 # ThCopyDiscardCategory instance
@@ -113,21 +115,33 @@ end
 
 # Register RewardSpace / RewardMorphism as a Catlab/GATlab model of ThCopyDiscardCategory
 # (ThMonoidalCategoryWithDiagonals), matching MarkovCategories' FinStoch instance.
-@instance ThCopyDiscardCategory{RewardSpace,RewardMorphism} begin
+@instance ThCopyDiscardCategory{RewardSpace, RewardMorphism} begin
     dom(f::RewardMorphism) = RewardSpace(dom(f.kernel))
     codom(f::RewardMorphism) = RewardSpace(codom(f.kernel))
 
     id(X::RewardSpace) = RewardMorphism(identity_reward_kernel(X.space))
-    compose(f::RewardMorphism, g::RewardMorphism) = RewardMorphism(compose(f.kernel,
-                                                                           g.kernel))
+    compose(f::RewardMorphism, g::RewardMorphism) = RewardMorphism(
+        compose(
+            f.kernel,
+            g.kernel
+        )
+    )
 
     otimes(X::RewardSpace, Y::RewardSpace) = RewardSpace(tensor_space(X.space, Y.space))
-    otimes(f::RewardMorphism, g::RewardMorphism) = RewardMorphism(otimes(f.kernel,
-                                                                         g.kernel))
+    otimes(f::RewardMorphism, g::RewardMorphism) = RewardMorphism(
+        otimes(
+            f.kernel,
+            g.kernel
+        )
+    )
     munit(::Type{RewardSpace}) = RewardSpace(FiniteSpace())
 
-    braid(X::RewardSpace, Y::RewardSpace) = RewardMorphism(swap_reward_kernel(X.space,
-                                                                              Y.space))
+    braid(X::RewardSpace, Y::RewardSpace) = RewardMorphism(
+        swap_reward_kernel(
+            X.space,
+            Y.space
+        )
+    )
     mcopy(X::RewardSpace) = RewardMorphism(copy_reward_kernel(X.space))
     delete(X::RewardSpace) = RewardMorphism(discard_reward_kernel(X.space))
 end
@@ -144,18 +158,26 @@ end
 
 # Forward `MarkovCategories.copy_discard_laws` on raw `RewardKernel`s through
 # `RewardMorphism` so callers can pass either `RewardKernel` or `RewardMorphism` directly.
-function copy_discard_laws(f::RewardKernel, g::RewardKernel, h::RewardKernel,
-                           f2::RewardKernel, g2::RewardKernel; atol::Real=1e-10,
-                           check_markov::Bool=false)
-    return copy_discard_laws(RewardMorphism(f), RewardMorphism(g), RewardMorphism(h),
-                             RewardMorphism(f2), RewardMorphism(g2); atol=atol,
-                             check_markov=check_markov)
+function copy_discard_laws(
+        f::RewardKernel, g::RewardKernel, h::RewardKernel,
+        f2::RewardKernel, g2::RewardKernel; atol::Real = 1.0e-10,
+        check_markov::Bool = false
+    )
+    return copy_discard_laws(
+        RewardMorphism(f), RewardMorphism(g), RewardMorphism(h),
+        RewardMorphism(f2), RewardMorphism(g2); atol = atol,
+        check_markov = check_markov
+    )
 end
 
-function copy_discard_laws(f::RewardKernel, g::RewardKernel, h::RewardKernel;
-                           atol::Real=1e-10, check_markov::Bool=false)
-    return copy_discard_laws(RewardMorphism(f), RewardMorphism(g), RewardMorphism(h);
-                             atol=atol, check_markov=check_markov)
+function copy_discard_laws(
+        f::RewardKernel, g::RewardKernel, h::RewardKernel;
+        atol::Real = 1.0e-10, check_markov::Bool = false
+    )
+    return copy_discard_laws(
+        RewardMorphism(f), RewardMorphism(g), RewardMorphism(h);
+        atol = atol, check_markov = check_markov
+    )
 end
 
 # Symbolic evaluation into RewardKernel
@@ -183,12 +205,18 @@ function _evaluate_reward(expr::GATExpr, env::AbstractDict)
         elseif val isa FiniteSpace
             return RewardSpace(val)
         end
-        throw(ArgumentError("object generator $(repr(first(e))) must be bound to a RewardSpace or FiniteSpace, got $(typeof(val))" *
-                            _reward_gen_hint(env, first(e))))
+        throw(
+            ArgumentError(
+                "object generator $(repr(first(e))) must be bound to a RewardSpace or FiniteSpace, got $(typeof(val))" *
+                    _reward_gen_hint(env, first(e))
+            )
+        )
     end
     function eval_ob(ob_expr)
-        return functor((RewardSpace, RewardMorphism), ob_expr;
-                       terms=Dict(:Ob => lookup_ob))
+        return functor(
+            (RewardSpace, RewardMorphism), ob_expr;
+            terms = Dict(:Ob => lookup_ob)
+        )
     end
     function lookup_hom(e)
         val = _lookup_reward_gen(env, e)
@@ -199,20 +227,30 @@ function _evaluate_reward(expr::GATExpr, env::AbstractDict)
         elseif val isa FiniteKernel
             RewardMorphism(RewardKernel(val))
         else
-            throw(ArgumentError("morphism generator $(repr(first(e))) must be bound to a RewardKernel, RewardMorphism, or FiniteKernel, got $(typeof(val))" *
-                                _reward_gen_hint(env, first(e))))
+            throw(
+                ArgumentError(
+                    "morphism generator $(repr(first(e))) must be bound to a RewardKernel, RewardMorphism, or FiniteKernel, got $(typeof(val))" *
+                        _reward_gen_hint(env, first(e))
+                )
+            )
         end
         expected_dom = eval_ob(dom(e))
         dom(mor) == expected_dom ||
             throw(SpaceMismatchError(:evaluate_reward, expected_dom.space, dom(mor).space))
         expected_codom = eval_ob(codom(e))
         codom(mor) == expected_codom ||
-            throw(SpaceMismatchError(:evaluate_reward, expected_codom.space,
-                                     codom(mor).space))
+            throw(
+            SpaceMismatchError(
+                :evaluate_reward, expected_codom.space,
+                codom(mor).space
+            )
+        )
         return mor
     end
-    return functor((RewardSpace, RewardMorphism), expr;
-                   terms=Dict(:Ob => lookup_ob, :Hom => lookup_hom))
+    return functor(
+        (RewardSpace, RewardMorphism), expr;
+        terms = Dict(:Ob => lookup_ob, :Hom => lookup_hom)
+    )
 end
 
 """
@@ -234,8 +272,12 @@ reward earned upstream: `evaluate_reward(compose(f, delete(Y)), env)` retains th
 reward of `f`. Throws `UnboundGeneratorError`, `ArgumentError`, or `SpaceMismatchError` on
 missing, ill-typed, or domain/codomain-mismatched bindings.
 """
-evaluate_reward(expr::HomExpr, env::AbstractDict) = RewardKernel(_evaluate_reward(expr,
-                                                                                  env))
+evaluate_reward(expr::HomExpr, env::AbstractDict) = RewardKernel(
+    _evaluate_reward(
+        expr,
+        env
+    )
+)
 function evaluate_reward(expr::HomExpr, env::AbstractDict{Symbol})
     return RewardKernel(_evaluate_reward(expr, env))
 end

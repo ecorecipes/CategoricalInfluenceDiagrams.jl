@@ -48,6 +48,22 @@ jobs:
         with:
           version: '1'
       - run: julia scripts/sync_vignettes.jl --check
+  format:
+    name: Formatter check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - name: Check formatting with Runic.jl
+        run: |
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp=true)
+            Pkg.add(name="Runic", version="1")
+            using Runic
+            exit(Runic.main(["--check", "--diff", "."]))'
   docs:
     name: Documentation
     runs-on: ubuntu-latest

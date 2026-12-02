@@ -34,13 +34,15 @@ are equal. This is the condition under which
 """
 function interface_matches(X::OpenInfluenceDiagramOb, Y::OpenInfluenceDiagramOb)
     return _interface_difference(X.space, Y.space) === nothing &&
-           X.observability == Y.observability
+        X.observability == Y.observability
 end
 
 # Throw the first difference between two interfaces with flags, names and states first.
-function _check_interfaces(a::AbstractVariableSpace, fa::AbstractVector{Symbol},
-                           b::AbstractVariableSpace, fb::AbstractVector{Symbol},
-                           context::AbstractString)
+function _check_interfaces(
+        a::AbstractVariableSpace, fa::AbstractVector{Symbol},
+        b::AbstractVariableSpace, fb::AbstractVector{Symbol},
+        context::AbstractString
+    )
     d = _interface_difference(a, b)
     d === nothing || throw(InterfaceMismatchError(d..., context))
     for (i, (x, y)) in enumerate(zip(fa, fb))
@@ -55,16 +57,18 @@ end
 
 # Pushout of `a` and `b` along the variable space on the variables `ids_a` of `a`, whose
 # matches in `b` are `ids_b` (states agreeing position by position).
-function _pushout_along_maps(a::InfluenceDiagram, ids_a::AbstractVector{<:Integer},
-                             b::InfluenceDiagram, ids_b::AbstractVector{<:Integer})
+function _pushout_along_maps(
+        a::InfluenceDiagram, ids_a::AbstractVector{<:Integer},
+        b::InfluenceDiagram, ids_b::AbstractVector{<:Integer}
+    )
     S, va, sa = _foot(a, ids_a)
     _, vb, sb = _foot(b, ids_b)
     length(sa) == length(sb) ||
         throw(InterfaceMismatchError(:states, 0, sa, sb, "pushout: state counts differ"))
     LS = InfluenceDiagram()
     copy_parts!(LS, S)
-    fa = ACSetTransformation((Variable=va, State=sa), LS, a)
-    fb = ACSetTransformation((Variable=vb, State=sb), LS, b)
+    fa = ACSetTransformation((Variable = va, State = sa), LS, a)
+    fb = ACSetTransformation((Variable = vb, State = sb), LS, b)
     po = pushout[infer_acset_cat(a)](fa, fb)
     ia, ib = legs(po)
     return apex(po), ia, ib
@@ -78,16 +82,22 @@ end
 function _successors(id::AbstractInfluenceDiagram)
     succ = [Int[] for _ in parts(id, :Variable)]
     for i in parts(id, :Input)
-        push!(succ[subpart(id, i, :input_variable)],
-              subpart(id, subpart(id, i, :input_mechanism), :target))
+        push!(
+            succ[subpart(id, i, :input_variable)],
+            subpart(id, subpart(id, i, :input_mechanism), :target)
+        )
     end
     for i in parts(id, :InformationInput)
-        push!(succ[subpart(id, i, :information_variable)],
-              decision_variable(id, subpart(id, i, :information_decision)))
+        push!(
+            succ[subpart(id, i, :information_variable)],
+            decision_variable(id, subpart(id, i, :information_decision))
+        )
     end
     for p in parts(id, :DecisionPrecedence)
-        push!(succ[decision_variable(id, subpart(id, p, :earlier))],
-              decision_variable(id, subpart(id, p, :later)))
+        push!(
+            succ[decision_variable(id, subpart(id, p, :earlier))],
+            decision_variable(id, subpart(id, p, :later))
+        )
     end
     return succ
 end
@@ -119,7 +129,7 @@ function _forgetting_triples(id::AbstractInfluenceDiagram)
     ds = decision_order(id)
     succ = _successors(id)
     reach = Dict(d => _descendants(succ, decision_variable(id, d)) for d in ds)
-    out = Tuple{Int,Int,Int}[]
+    out = Tuple{Int, Int, Int}[]
     for l in ds
         have = Set(decision_information(id, l))
         al = decision_variable(id, l)
@@ -138,9 +148,13 @@ function _forgetting_triples(id::AbstractInfluenceDiagram)
 end
 
 function _forgetting(id::AbstractInfluenceDiagram)
-    return [NoForgettingError(decision_name(id, l), variable_name(id, v),
-                              decision_name(id, k))
-            for (l, v, k) in _forgetting_triples(id)]
+    return [
+        NoForgettingError(
+            decision_name(id, l), variable_name(id, v),
+            decision_name(id, k)
+        )
+            for (l, v, k) in _forgetting_triples(id)
+    ]
 end
 
 _has_no_forgetting(id::AbstractInfluenceDiagram) = isempty(_forgetting_triples(id))
@@ -150,7 +164,7 @@ _has_no_forgetting(id::AbstractInfluenceDiagram) = isempty(_forgetting_triples(i
 
 function _unique_named(id::AbstractInfluenceDiagram)
     return allunique(variable_names(id)) && allunique(mechanism_names(id)) &&
-           allunique(decision_names(id)) && allunique(utility_names(id))
+        allunique(decision_names(id)) && allunique(utility_names(id))
 end
 
 # Validate a composite of the diagrams `pieces` with cocone part-ID maps `cocone_legs`:
@@ -158,9 +172,11 @@ end
 # unique names, so that a composite of `compose` or `glue` never silently carries two
 # variables, mechanisms, decisions or utilities of one name; `otimes` and `oapply` keep
 # repeated names, as they do for open networks.
-function _validate_composite(o::OpenInfluenceDiagram, pieces, cocone_legs;
-                             unique::Bool=true, no_forgetting::Bool=true)
-    validate(o; unique_names=unique && all(p -> _unique_named(apex(p)), pieces))
+function _validate_composite(
+        o::OpenInfluenceDiagram, pieces, cocone_legs;
+        unique::Bool = true, no_forgetting::Bool = true
+    )
+    validate(o; unique_names = unique && all(p -> _unique_named(apex(p)), pieces))
     no_forgetting || return nothing
     # Rule 6 asks that *composition* introduce no forgetting. A component may be a
     # limited-memory diagram in its own right: that is a choice the modeller made inside the
@@ -169,7 +185,7 @@ function _validate_composite(o::OpenInfluenceDiagram, pieces, cocone_legs;
     # the actual colimit cocone maps `(Decision, Variable, Decision)` by part identity, not
     # by bare names, so duplicate names cannot excuse a new cross-component violation and
     # renamed glued inputs remain linked to their component witness.
-    inherited = Set{Tuple{Int,Int,Int}}()
+    inherited = Set{Tuple{Int, Int, Int}}()
     for (p, leg) in zip(pieces, cocone_legs)
         dmap, vmap = leg.Decision, leg.Variable
         for (l, v, k) in _forgetting_triples(apex(p))
@@ -179,8 +195,12 @@ function _validate_composite(o::OpenInfluenceDiagram, pieces, cocone_legs;
     ap = apex(o)
     for (l, v, k) in _forgetting_triples(ap)
         (l, v, k) in inherited ||
-            throw(NoForgettingError(decision_name(ap, l), variable_name(ap, v),
-                                    decision_name(ap, k)))
+            throw(
+            NoForgettingError(
+                decision_name(ap, l), variable_name(ap, v),
+                decision_name(ap, k)
+            )
+        )
     end
     return nothing
 end
@@ -223,18 +243,22 @@ revealing components (`:hidden` input to `:observed` output; see
 and identical semantics, because `compose(R, B)` records that `B`'s decision read the
 variable after `R` revealed it at their shared `:observed` boundary.
 """
-function compose(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
-                 no_forgetting::Bool=true)
-    return first(_compose_cocone(A, B; no_forgetting=no_forgetting))
+function compose(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+        no_forgetting::Bool = true
+    )
+    return first(_compose_cocone(A, B; no_forgetting = no_forgetting))
 end
 
-function _hidden_input_set(in_ids::AbstractVector{<:Integer},
-                           in_flags::AbstractVector{Symbol})
+function _hidden_input_set(
+        in_ids::AbstractVector{<:Integer},
+        in_flags::AbstractVector{Symbol}
+    )
     return Set{Int}(w for (w, f) in zip(in_ids, in_flags) if f === :hidden)
 end
 
 function _transport_revealed(pieces, cocone_legs, hidden_out::Set{Int})
-    out = Set{Tuple{Int,Int}}()
+    out = Set{Tuple{Int, Int}}()
     for (p, leg) in zip(pieces, cocone_legs)
         dmap, vmap = leg.Decision, leg.Variable
         for (d, v) in p.revealed_reads
@@ -245,8 +269,10 @@ function _transport_revealed(pieces, cocone_legs, hidden_out::Set{Int})
     return out
 end
 
-function _composed_revealed(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram, legA, legB,
-                            glued_B_obs::Set{Int}, hidden_C::Set{Int})
+function _composed_revealed(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram, legA, legB,
+        glued_B_obs::Set{Int}, hidden_C::Set{Int}
+    )
     out = _transport_revealed((A, B), (legA, legB), hidden_C)
     isempty(glued_B_obs) && return out
     apB = apex(B)
@@ -277,76 +303,110 @@ Structural sequential pushout composition of two open influence diagrams, mirror
 - records an `IDEvent(:compose_structural, :composite, shared; witness = ...)` entry in
   [`history`](@ref) while still validating structural and typed-interface rules 1 to 5.
 """
-function compose_structural(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
-                            no_forgetting::Bool=false)
-    return first(_compose_structural_cocone(A, B; no_forgetting=no_forgetting))
+function compose_structural(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+        no_forgetting::Bool = false
+    )
+    return first(_compose_structural_cocone(A, B; no_forgetting = no_forgetting))
 end
 
-function _compose_structural_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
-                                    no_forgetting::Bool=false)
-    validate(A; unique_names=false)
-    validate(B; unique_names=false)
-    _check_interfaces(output_space(A), A.output_observability, input_space(B),
-                      B.input_observability, "compose_structural: outputs(A) vs inputs(B)")
+function _compose_structural_cocone(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+        no_forgetting::Bool = false
+    )
+    validate(A; unique_names = false)
+    validate(B; unique_names = false)
+    _check_interfaces(
+        output_space(A), A.output_observability, input_space(B),
+        B.input_observability, "compose_structural: outputs(A) vs inputs(B)"
+    )
     cocone = Ref{Any}(nothing)
     C = _with_unset_refs_held(A.cospan, B.cospan) do a, b
-        P, ia, ib = _pushout_along_maps(apex(a), _variable_component(right(a)), apex(b),
-                                        _variable_component(left(b)))
+        P, ia, ib = _pushout_along_maps(
+            apex(a), _variable_component(right(a)), apex(b),
+            _variable_component(left(b))
+        )
         cocone[] = (ia, ib)
         cat = infer_acset_cat(P)
         cospan = Cospan(P, compose[cat](left(a), ia), compose[cat](right(b), ib))
         return force(_IDCospan(cospan, dom(a), codom(b)))
     end
     shared = outputs(A)
-    ev = IDEvent(:compose_structural, :composite, shared;
-                 witness=merge(_diagram_summary(apex(C)),
-                               (shared=shared, inputs=inputs(A), outputs=outputs(B))))
+    ev = IDEvent(
+        :compose_structural, :composite, shared;
+        witness = merge(
+            _diagram_summary(apex(C)),
+            (shared = shared, inputs = inputs(A), outputs = outputs(B))
+        )
+    )
     hist = vcat(A.history, B.history, [ev])
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
-    glued_B_obs = Set{Int}(v
-                           for (v, fl) in zip(input_variables(B), B.input_observability)
-                           if fl === :observed)
+    glued_B_obs = Set{Int}(
+        v
+            for (v, fl) in zip(input_variables(B), B.input_observability)
+            if fl === :observed
+    )
     hidden_C = _hidden_input_set(_variable_component(left(C)), A.input_observability)
-    revealed = _composed_revealed(A, B, cocone_legs[1], cocone_legs[2], glued_B_obs,
-                                  hidden_C)
-    o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability, hist,
-                             revealed)
-    _validate_composite(o, (A, B), cocone_legs; unique=false, no_forgetting=no_forgetting)
+    revealed = _composed_revealed(
+        A, B, cocone_legs[1], cocone_legs[2], glued_B_obs,
+        hidden_C
+    )
+    o = OpenInfluenceDiagram(
+        C, A.input_observability, B.output_observability, hist,
+        revealed
+    )
+    _validate_composite(o, (A, B), cocone_legs; unique = false, no_forgetting = no_forgetting)
     return o, cocone_legs
 end
 
 # `compose` with the cocone of its pushout: the composite and, for each operand, the map of
 # its apex into the composite's (`_cocone_leg`), the witness of a colimit certificate.
-function _compose_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
-                         no_forgetting::Bool=true)
+function _compose_cocone(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+        no_forgetting::Bool = true
+    )
     validate(A)
     validate(B)
-    _check_interfaces(output_space(A), A.output_observability, input_space(B),
-                      B.input_observability, "compose: outputs(A) vs inputs(B)")
+    _check_interfaces(
+        output_space(A), A.output_observability, input_space(B),
+        B.input_observability, "compose: outputs(A) vs inputs(B)"
+    )
     cocone = Ref{Any}(nothing)
     C = _with_unset_refs_held(A.cospan, B.cospan) do a, b
-        P, ia, ib = _pushout_along_maps(apex(a), _variable_component(right(a)), apex(b),
-                                        _variable_component(left(b)))
+        P, ia, ib = _pushout_along_maps(
+            apex(a), _variable_component(right(a)), apex(b),
+            _variable_component(left(b))
+        )
         cocone[] = (ia, ib)
         cat = infer_acset_cat(P)
         cospan = Cospan(P, compose[cat](left(a), ia), compose[cat](right(b), ib))
         return force(_IDCospan(cospan, dom(a), codom(b)))
     end
     shared = outputs(A)
-    ev = IDEvent(:compose, :composite, shared;
-                 witness=merge(_diagram_summary(apex(C)),
-                               (shared=shared, inputs=inputs(A), outputs=outputs(B))))
+    ev = IDEvent(
+        :compose, :composite, shared;
+        witness = merge(
+            _diagram_summary(apex(C)),
+            (shared = shared, inputs = inputs(A), outputs = outputs(B))
+        )
+    )
     hist = vcat(A.history, B.history, [ev])
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
-    glued_B_obs = Set{Int}(v
-                           for (v, fl) in zip(input_variables(B), B.input_observability)
-                           if fl === :observed)
+    glued_B_obs = Set{Int}(
+        v
+            for (v, fl) in zip(input_variables(B), B.input_observability)
+            if fl === :observed
+    )
     hidden_C = _hidden_input_set(_variable_component(left(C)), A.input_observability)
-    revealed = _composed_revealed(A, B, cocone_legs[1], cocone_legs[2], glued_B_obs,
-                                  hidden_C)
-    o = OpenInfluenceDiagram(C, A.input_observability, B.output_observability, hist,
-                             revealed)
-    _validate_composite(o, (A, B), cocone_legs; no_forgetting=no_forgetting)
+    revealed = _composed_revealed(
+        A, B, cocone_legs[1], cocone_legs[2], glued_B_obs,
+        hidden_C
+    )
+    o = OpenInfluenceDiagram(
+        C, A.input_observability, B.output_observability, hist,
+        revealed
+    )
+    _validate_composite(o, (A, B), cocone_legs; no_forgetting = no_forgetting)
     return o, cocone_legs
 end
 
@@ -354,8 +414,10 @@ end
 function _cocone_leg(f)
     c = components(f)
     part(x) = Vector{Int}(collect(c[x]))
-    return (Variable=part(:Variable), Mechanism=part(:Mechanism),
-            Decision=part(:Decision), Utility=part(:Utility))
+    return (
+        Variable = part(:Variable), Mechanism = part(:Mechanism),
+        Decision = part(:Decision), Utility = part(:Utility),
+    )
 end
 
 ⋅(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram) = compose(A, B)
@@ -384,17 +446,21 @@ matters: rule 3 concerns a component's own input foot, and gluing turns a glued 
 an internal variable, so a decision that reads a hidden input of `B` would otherwise pass
 on the composite.
 """
-function glue(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
-              along::AbstractVector{<:Pair{Symbol,Symbol}}, no_forgetting::Bool=true)
-    return first(_glue_cocone(A, B; along=along, no_forgetting=no_forgetting))
+function glue(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+        along::AbstractVector{<:Pair{Symbol, Symbol}}, no_forgetting::Bool = true
+    )
+    return first(_glue_cocone(A, B; along = along, no_forgetting = no_forgetting))
 end
 
 # `glue` with the cocone of its pushout and the operands as glued: `B` with its glued inputs
 # renamed after their partners in `A` (`B` itself when nothing is renamed), whose apex the
 # second map leaves.
-function _glue_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
-                      along::AbstractVector{<:Pair{Symbol,Symbol}},
-                      no_forgetting::Bool=true)
+function _glue_cocone(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+        along::AbstractVector{<:Pair{Symbol, Symbol}},
+        no_forgetting::Bool = true
+    )
     validate(A)
     validate(B)
     foreach(_require_attributes, (output_space(A), input_space(B)))
@@ -403,22 +469,40 @@ function _glue_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
     for (k, (a, b)) in enumerate(along)
         i = findall(==(a), outA)
         isempty(i) &&
-            throw(InterfaceMismatchError(:missing_output, k, a, nothing,
-                                         "glue: $a is not an output of A"))
+            throw(
+            InterfaceMismatchError(
+                :missing_output, k, a, nothing,
+                "glue: $a is not an output of A"
+            )
+        )
         length(i) > 1 && throw(DuplicateNameError(:Variable, a, i))
         j = findall(==(b), inB)
         isempty(j) &&
-            throw(InterfaceMismatchError(:missing_input, k, nothing, b,
-                                         "glue: $b is not an input of B"))
+            throw(
+            InterfaceMismatchError(
+                :missing_input, k, nothing, b,
+                "glue: $b is not an input of B"
+            )
+        )
         length(j) > 1 && throw(DuplicateNameError(:Variable, b, j))
         only(i) in ia &&
-            throw(InterfaceMismatchError(:duplicate, k, a, b,
-                                         "glue: output $a of A is glued more than once"))
+            throw(
+            InterfaceMismatchError(
+                :duplicate, k, a, b,
+                "glue: output $a of A is glued more than once"
+            )
+        )
         only(j) in ib &&
-            throw(InterfaceMismatchError(:duplicate, k, a, b,
-                                         "glue: input $b of B is glued more than once"))
-        d = _variable_difference(output_space(A), only(i), input_space(B), only(j);
-                                 names=false)
+            throw(
+            InterfaceMismatchError(
+                :duplicate, k, a, b,
+                "glue: input $b of B is glued more than once"
+            )
+        )
+        d = _variable_difference(
+            output_space(A), only(i), input_space(B), only(j);
+            names = false
+        )
         d === nothing ||
             throw(InterfaceMismatchError(d[1], k, d[2], d[3], "glue: along[$k] = $a => $b"))
         fa, fb = A.output_observability[only(i)], B.input_observability[only(j)]
@@ -453,9 +537,11 @@ function _glue_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
         return P, _variable_component(fa), _variable_component(fb)
     end
     B′ = apB === apex(B) ? B :
-         OpenInfluenceDiagram(_cospan(apB, input_variables(B), output_variables(B)),
-                              B.input_observability, B.output_observability, B.history,
-                              B.revealed_reads)
+        OpenInfluenceDiagram(
+            _cospan(apB, input_variables(B), output_variables(B)),
+            B.input_observability, B.output_observability, B.history,
+            B.revealed_reads
+        )
     keep_a = setdiff(eachindex(outA), ia)
     keep_b = setdiff(eachindex(inB), ib)
     in_ids = vcat(mapA[input_variables(A)], mapB[VB_in[keep_b]])
@@ -463,21 +549,29 @@ function _glue_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
     in_flags = vcat(A.input_observability, B.input_observability[keep_b])
     out_flags = vcat(A.output_observability[keep_a], B.output_observability)
     glued_names = Symbol[first(p) for p in along]
-    along_pairs = Pair{Symbol,Symbol}[Pair(first(p), last(p)) for p in along]
+    along_pairs = Pair{Symbol, Symbol}[Pair(first(p), last(p)) for p in along]
     in_names = Symbol[variable_name(P, v) for v in in_ids]
     out_names = Symbol[variable_name(P, v) for v in out_ids]
-    ev = IDEvent(:glue, :composite, glued_names;
-                 witness=merge(_diagram_summary(P),
-                               (along=along_pairs, inputs=in_names, outputs=out_names)))
+    ev = IDEvent(
+        :glue, :composite, glued_names;
+        witness = merge(
+            _diagram_summary(P),
+            (along = along_pairs, inputs = in_names, outputs = out_names)
+        )
+    )
     hist = vcat(A.history, B.history, [ev])
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
     glued_B_obs = Set{Int}(VB_in[j] for j in ib if B.input_observability[j] === :observed)
     hidden_C = _hidden_input_set(in_ids, in_flags)
-    revealed = _composed_revealed(A, B′, cocone_legs[1], cocone_legs[2], glued_B_obs,
-                                  hidden_C)
-    o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids), in_flags, out_flags, hist,
-                             revealed)
-    _validate_composite(o, (A, B′), cocone_legs; no_forgetting=no_forgetting)
+    revealed = _composed_revealed(
+        A, B′, cocone_legs[1], cocone_legs[2], glued_B_obs,
+        hidden_C
+    )
+    o = OpenInfluenceDiagram(
+        _cospan(P, in_ids, out_ids), in_flags, out_flags, hist,
+        revealed
+    )
+    _validate_composite(o, (A, B′), cocone_legs; no_forgetting = no_forgetting)
     return o, cocone_legs, [A, B′]
 end
 
@@ -494,13 +588,15 @@ kept, so tensoring a diagram with itself repeats them; the result is validated w
 `unique_names = false`. Rule 6 always holds here: no path orders a decision of `A` against
 one of `B`, so neither has anything to remember of the other.
 """
-function otimes(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram; no_forgetting::Bool=true)
-    return first(_otimes_cocone(A, B; no_forgetting=no_forgetting))
+function otimes(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram; no_forgetting::Bool = true)
+    return first(_otimes_cocone(A, B; no_forgetting = no_forgetting))
 end
 
 # `otimes` with the cocone of its coproduct.
-function _otimes_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
-                        no_forgetting::Bool=true)
+function _otimes_cocone(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
+        no_forgetting::Bool = true
+    )
     validate(A)
     validate(B)
     cocone = Ref{Any}(nothing)
@@ -511,18 +607,30 @@ function _otimes_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
         cocone[] = (ia, ib)
         input_sum = coproduct[cat](dom(left(a)), dom(left(b)))
         output_sum = coproduct[cat](dom(right(a)), dom(right(b)))
-        input_leg = copair[cat](input_sum, compose[cat](left(a), ia),
-                                compose[cat](left(b), ib))
-        output_leg = copair[cat](output_sum, compose[cat](right(a), ia),
-                                 compose[cat](right(b), ib))
-        return force(_IDCospan(Cospan(apex(cp), input_leg, output_leg),
-                               otimes(dom(a), dom(b)), otimes(codom(a), codom(b))))
+        input_leg = copair[cat](
+            input_sum, compose[cat](left(a), ia),
+            compose[cat](left(b), ib)
+        )
+        output_leg = copair[cat](
+            output_sum, compose[cat](right(a), ia),
+            compose[cat](right(b), ib)
+        )
+        return force(
+            _IDCospan(
+                Cospan(apex(cp), input_leg, output_leg),
+                otimes(dom(a), dom(b)), otimes(codom(a), codom(b))
+            )
+        )
     end
     in_names = vcat(inputs(A), inputs(B))
     out_names = vcat(outputs(A), outputs(B))
-    ev = IDEvent(:otimes, :tensor, in_names;
-                 witness=merge(_diagram_summary(apex(C)),
-                               (inputs=in_names, outputs=out_names)))
+    ev = IDEvent(
+        :otimes, :tensor, in_names;
+        witness = merge(
+            _diagram_summary(apex(C)),
+            (inputs = in_names, outputs = out_names)
+        )
+    )
     hist = vcat(A.history, B.history, [ev])
     in_flags = vcat(A.input_observability, B.input_observability)
     out_flags = vcat(A.output_observability, B.output_observability)
@@ -530,7 +638,7 @@ function _otimes_cocone(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram;
     hidden_C = _hidden_input_set(_variable_component(left(C)), in_flags)
     revealed = _transport_revealed((A, B), cocone_legs, hidden_C)
     o = OpenInfluenceDiagram(C, in_flags, out_flags, hist, revealed)
-    _validate_composite(o, (A, B), cocone_legs; unique=false, no_forgetting=no_forgetting)
+    _validate_composite(o, (A, B), cocone_legs; unique = false, no_forgetting = no_forgetting)
     return o, cocone_legs
 end
 
@@ -569,13 +677,17 @@ function id(X::OpenInfluenceDiagramOb)
     ap = InfluenceDiagram()
     copy_parts!(ap, X.space)
     function leg()
-        return OpenACSetLeg(X.space; Variable=collect(parts(X.space, :Variable)),
-                            State=collect(parts(X.space, :State)))
+        return OpenACSetLeg(
+            X.space; Variable = collect(parts(X.space, :Variable)),
+            State = collect(parts(X.space, :State))
+        )
     end
     vs = variable_names(X.space)
-    ev = IDEvent(:id, :identity, vs; witness=merge(_diagram_summary(ap), (interface=vs,)))
-    o = OpenInfluenceDiagram(InfluenceDiagramCospan(ap, leg(), leg()), X.observability,
-                             X.observability, [ev])
+    ev = IDEvent(:id, :identity, vs; witness = merge(_diagram_summary(ap), (interface = vs,)))
+    o = OpenInfluenceDiagram(
+        InfluenceDiagramCospan(ap, leg(), leg()), X.observability,
+        X.observability, [ev]
+    )
     validate(o)
     return o
 end
@@ -632,18 +744,26 @@ receives two generated variables gives BayesianNetworks' `DuplicateGeneratorErro
 InfluenceDiagrams' `DecisionUniquenessError`, and a cycle `CyclicBayesNetError` or, through
 an information arc, InfluenceDiagrams' `InvalidInformationSetError`.
 """
-function oapply(uwd::UndirectedWiringDiagram,
-                diagrams::AbstractVector{<:OpenInfluenceDiagram};
-                validate::Bool=true, no_forgetting::Bool=true)
-    return first(_oapply_cocone(uwd, diagrams; validate=validate,
-                                no_forgetting=no_forgetting))
+function oapply(
+        uwd::UndirectedWiringDiagram,
+        diagrams::AbstractVector{<:OpenInfluenceDiagram};
+        validate::Bool = true, no_forgetting::Bool = true
+    )
+    return first(
+        _oapply_cocone(
+            uwd, diagrams; validate = validate,
+            no_forgetting = no_forgetting
+        )
+    )
 end
 
 # `oapply` with the cocone of Catlab's colimit: the map of each box's apex into the
 # composite's.
-function _oapply_cocone(uwd::UndirectedWiringDiagram,
-                        diagrams::AbstractVector{<:OpenInfluenceDiagram};
-                        validate::Bool=true, no_forgetting::Bool=true)
+function _oapply_cocone(
+        uwd::UndirectedWiringDiagram,
+        diagrams::AbstractVector{<:OpenInfluenceDiagram};
+        validate::Bool = true, no_forgetting::Bool = true
+    )
     nboxes(uwd) == length(diagrams) ||
         throw(ArgumentError("oapply: the diagram has $(nboxes(uwd)) boxes but $(length(diagrams)) influence diagrams were given"))
     # The keyword `validate` shadows the function. Each diagram is validated as `compose`
@@ -652,15 +772,19 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
     validate && foreach(BayesianNetworks.validate, diagrams)
     foreach(d -> _require_attributes(apex(d)), diagrams)
     unbundled = map(_unbundle, diagrams)
-    junction_feet = Dict{Int,VariableSpace}()
-    junction_flags = Dict{Int,Symbol}()
-    junction_has_in = Dict{Int,Bool}()
-    junction_has_out = Dict{Int,Bool}()
+    junction_feet = Dict{Int, VariableSpace}()
+    junction_flags = Dict{Int, Symbol}()
+    junction_has_in = Dict{Int, Bool}()
+    junction_has_out = Dict{Int, Bool}()
     for (b, diag, (m, flags)) in zip(boxes(uwd), diagrams, unbundled)
         ps = ports(uwd, b)
         length(ps) == length(feet(m)) ||
-            throw(InterfaceMismatchError(:length, b, length(feet(m)), length(ps),
-                                         "oapply: interface variables of diagram $b vs ports of box $b"))
+            throw(
+            InterfaceMismatchError(
+                :length, b, length(feet(m)), length(ps),
+                "oapply: interface variables of diagram $b vs ports of box $b"
+            )
+        )
         n_in = length(input_variables(diag))
         for (idx, (p, f, fl)) in enumerate(zip(ps, feet(m), flags))
             j = junction(uwd, p)
@@ -669,8 +793,12 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
                 d = _interface_difference(junction_feet[j], f)
                 d === nothing || throw(InterfaceMismatchError(d[1], j, d[3], d[4], context))
                 junction_flags[j] === fl ||
-                    throw(ObservabilityMismatchError(variable_name(f, 1), j,
-                                                     junction_flags[j], fl, context))
+                    throw(
+                    ObservabilityMismatchError(
+                        variable_name(f, 1), j,
+                        junction_flags[j], fl, context
+                    )
+                )
             else
                 junction_feet[j] = f
                 junction_flags[j] = fl
@@ -687,17 +815,21 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
     outer_junctions = Int[]
     outer_flags = Symbol[]
     for p in parts(uwd, :OuterPort)
-        j = junction(uwd, p; outer=true)
+        j = junction(uwd, p; outer = true)
         haskey(junction_feet, j) ||
-            throw(InterfaceMismatchError(:missing_junction, j, _junction_name(uwd, j),
-                                         nothing,
-                                         "oapply: outer port $p is wired to junction $j$(_junction_suffix(uwd, j)), which no box touches"))
+            throw(
+            InterfaceMismatchError(
+                :missing_junction, j, _junction_name(uwd, j),
+                nothing,
+                "oapply: outer port $p is wired to junction $j$(_junction_suffix(uwd, j)), which no box touches"
+            )
+        )
         push!(outer_junctions, j)
         push!(outer_flags, junction_flags[j])
     end
     cocone = Ref{Any}(nothing)
     R = _with_unset_refs_held(map(first, unbundled)) do us
-        R, colim = oapply(uwd, us, nothing; return_colimit=true)
+        R, colim = oapply(uwd, us, nothing; return_colimit = true)
         cocone[] = legs(colim)[1:nboxes(uwd)]
         return R
     end
@@ -725,24 +857,34 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
         end
     end
     box_names = has_subpart(uwd, :name) ? Symbol.(subpart(uwd, :name)) :
-                Symbol[Symbol(:box_, b) for b in boxes(uwd)]
+        Symbol[Symbol(:box_, b) for b in boxes(uwd)]
     in_names = Symbol[variable_name(P, v) for v in in_ids]
     out_names = Symbol[variable_name(P, v) for v in out_ids]
-    ev = IDEvent(:oapply, :colimit, box_names;
-                 witness=merge(_diagram_summary(P),
-                               (boxes=box_names, junctions=nparts(uwd, :Junction),
-                                inputs=in_names, outputs=out_names)))
-    hist = reduce(vcat, (d.history for d in diagrams); init=IDEvent[])
+    ev = IDEvent(
+        :oapply, :colimit, box_names;
+        witness = merge(
+            _diagram_summary(P),
+            (
+                boxes = box_names, junctions = nparts(uwd, :Junction),
+                inputs = in_names, outputs = out_names,
+            )
+        )
+    )
+    hist = reduce(vcat, (d.history for d in diagrams); init = IDEvent[])
     push!(hist, ev)
     cocone_legs = [_cocone_leg(f) for f in cocone[]]
     hidden_C = _hidden_input_set(in_ids, in_flags)
     revealed = _transport_revealed(diagrams, cocone_legs, hidden_C)
     if !isempty(hidden_C)
         for (diag, leg) in zip(diagrams, cocone_legs)
-            obs_in = Set{Int}(v
-                              for (v, fl) in zip(input_variables(diag),
-                                                 diag.input_observability)
-                              if fl === :observed)
+            obs_in = Set{Int}(
+                v
+                    for (v, fl) in zip(
+                        input_variables(diag),
+                        diag.input_observability
+                    )
+                    if fl === :observed
+            )
             isempty(obs_in) && continue
             ap_d = apex(diag)
             dmap, vmap = leg.Decision, leg.Variable
@@ -753,19 +895,27 @@ function _oapply_cocone(uwd::UndirectedWiringDiagram,
             end
         end
     end
-    o = OpenInfluenceDiagram(_cospan(P, in_ids, out_ids), in_flags, out_flags, hist,
-                             revealed)
-    validate && _validate_composite(o, diagrams, cocone_legs; unique=false,
-                                    no_forgetting=no_forgetting)
+    o = OpenInfluenceDiagram(
+        _cospan(P, in_ids, out_ids), in_flags, out_flags, hist,
+        revealed
+    )
+    validate && _validate_composite(
+        o, diagrams, cocone_legs; unique = false,
+        no_forgetting = no_forgetting
+    )
     return o, cocone_legs
 end
 
-function oapply(uwd::UndirectedWiringDiagram,
-                diagrams::AbstractDict{Symbol,<:OpenInfluenceDiagram}; kw...)
+function oapply(
+        uwd::UndirectedWiringDiagram,
+        diagrams::AbstractDict{Symbol, <:OpenInfluenceDiagram}; kw...
+    )
     names = Symbol.(subpart(uwd, :name))
-    ordered = [haskey(diagrams, n) ? diagrams[n] :
-               throw(ArgumentError("oapply: no influence diagram for box :$n"))
-               for n in names]
+    ordered = [
+        haskey(diagrams, n) ? diagrams[n] :
+            throw(ArgumentError("oapply: no influence diagram for box :$n"))
+            for n in names
+    ]
     return oapply(uwd, ordered; kw...)
 end
 

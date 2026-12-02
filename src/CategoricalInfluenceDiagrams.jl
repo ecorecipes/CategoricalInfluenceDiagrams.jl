@@ -64,24 +64,24 @@ Part of the ecorecipes compositional Bayesian-network ecosystem.
 module CategoricalInfluenceDiagrams
 
 using Catlab.CategoricalAlgebra: StructuredCospan, StructuredMulticospan,
-                                 StructuredCospanOb, OpenACSetTypes, OpenACSetLeg, left,
-                                 right, force, components, is_natural, infer_acset_cat,
-                                 pushout, pullback, Cospan, coproduct, copair,
-                                 ACSetTransformation
+    StructuredCospanOb, OpenACSetTypes, OpenACSetLeg, left,
+    right, force, components, is_natural, infer_acset_cat,
+    pushout, pullback, Cospan, coproduct, copair,
+    ACSetTransformation
 using Catlab.Theories: @instance, functor, GATExpr, ObExpr, HomExpr
 using Catlab.WiringDiagrams: UndirectedWiringDiagram, nboxes, boxes, ports, junction,
-                             WiringDiagram, Box, Port, Wire, InputPort, OutputPort,
-                             add_box!, add_wire!, input_id, output_id, box_ids, box,
-                             input_ports, output_ports, in_wires, out_wires, wires, nwires
+    WiringDiagram, Box, Port, Wire, InputPort, OutputPort,
+    add_box!, add_wire!, input_id, output_id, box_ids, box,
+    input_ports, output_ports, in_wires, out_wires, wires, nwires
 using Catlab.Graphics: Graphics, LayoutOrientation, LeftToRight, TopToBottom
 using ACSets
 using ACSets: BasicSchema, add_parts!
 using Dates: DateTime, now
 using BayesianNetworks
 using BayesianNetworks: AbstractVariableSpace, BayesNetUntyped, VariableSpace,
-                        VariableSpaceUntyped, BayesNetError, InterfaceError,
-                        InterfaceMismatchError, NameClashError, DuplicateNameError,
-                        DanglingReferenceError, MissingAttributeError
+    VariableSpaceUntyped, BayesNetError, InterfaceError,
+    InterfaceMismatchError, NameClashError, DuplicateNameError,
+    DanglingReferenceError, MissingAttributeError
 # The brute-force factor machinery that `CategoricalBayesianNetworks`' `interpret` uses,
 # shared with it (see CLAUDE.md): none of it is `BayesianNetworks`' public interface.
 using BayesianNetworks: DEFAULT_MAX_STATES, _Factor, _factors, _product, _joint_atol
@@ -91,10 +91,10 @@ using BayesianNetworks: DEFAULT_MAX_STATES, _Factor, _factors, _product, _joint_
 # checks exact companions.
 using BayesianNetworks: OrderedDict, _nearest_binary64
 using FiniteKernels: FiniteKernels, compose_kernel, tensor_kernel, identity_kernel,
-                     copy_kernel, discard_kernel, swap_kernel, axis_names, tensor_space,
-                     factors
+    copy_kernel, discard_kernel, swap_kernel, axis_names, tensor_space,
+    factors
 using MarkovCategories: ThCopyDiscardCategory, AbstractCopyDiscardOb,
-                        AbstractCopyDiscardHom
+    AbstractCopyDiscardHom
 using CategoricalBayesianNetworks
 using InfluenceDiagrams
 # Imported by name: the internals of `CategoricalBayesianNetworks.jl` that this package
@@ -103,22 +103,22 @@ using InfluenceDiagrams
 # handling of unset references in colimits. None is part of that package's public
 # interface; a change on either side has to be made on both (see CLAUDE.md).
 using CategoricalBayesianNetworks: OpenBayesNetCospan, _foot, _leg, _leg_mismatches,
-                                   _leg_is_natural, _variable_component, _state_component,
-                                   _require_attributes, _with_unset_refs_held,
-                                   _interface_difference, _variable_difference,
-                                   _junction_name, _junction_suffix, _comp_vec,
-                                   _resolve_edge_type_id, _default_type_var,
-                                   _lookup_edge_override, _singleton_types,
-                                   _strat_var_name, _strat_mech_name, _strat_ref,
-                                   _lift_foot_ids, _fresh_shared_node_name, _lift_kernels,
-                                   _extract_model_kernels, _struct_components,
-                                   _normalize_symbol_pairs, _match_edge_component,
-                                   _build_bn_morphism_maps, _bn_morphism_validation_error,
-                                   _is_state_coarsening_parts, _fiber_weights,
-                                   _pushforward_bn_kernels
+    _leg_is_natural, _variable_component, _state_component,
+    _require_attributes, _with_unset_refs_held,
+    _interface_difference, _variable_difference,
+    _junction_name, _junction_suffix, _comp_vec,
+    _resolve_edge_type_id, _default_type_var,
+    _lookup_edge_override, _singleton_types,
+    _strat_var_name, _strat_mech_name, _strat_ref,
+    _lift_foot_ids, _fresh_shared_node_name, _lift_kernels,
+    _extract_model_kernels, _struct_components,
+    _normalize_symbol_pairs, _match_edge_component,
+    _build_bn_morphism_maps, _bn_morphism_validation_error,
+    _is_state_coarsening_parts, _fiber_weights,
+    _pushforward_bn_kernels
 
 import Catlab.Theories: compose, otimes, munit, dom, codom, id, braid, mcopy, delete, ⋅, ⊗,
-                        σ, Δ, ◊
+    σ, Δ, ◊
 import Catlab.CategoricalAlgebra: apex, legs, feet
 import Catlab.WiringDiagrams: oapply, to_wiring_diagram
 import Catlab.Graphics.WiringDiagramLayouts: box_label
@@ -126,13 +126,13 @@ import MarkovCategories: copy_discard_laws
 import BayesianNetworks: validate, validation_errors, inputs, kernel, history, to_graphviz
 import InfluenceDiagrams: optimize
 import CategoricalBayesianNetworks: Open, OpenBayesNet, outputs, input_space, output_space,
-                                    input_variables, output_variables, left_leg, right_leg,
-                                    compose_structural, glue, interface_matches,
-                                    validate_composition, _acsets, interpret, stratify,
-                                    stratify_with_witness, lift_kernels,
-                                    from_wiring_diagram, id_morphism, compose_morphisms,
-                                    is_valid_morphism, is_state_coarsening,
-                                    pushforward_kernels
+    input_variables, output_variables, left_leg, right_leg,
+    compose_structural, glue, interface_matches,
+    validate_composition, _acsets, interpret, stratify,
+    stratify_with_witness, lift_kernels,
+    from_wiring_diagram, id_morphism, compose_morphisms,
+    is_valid_morphism, is_state_coarsening,
+    pushforward_kernels
 
 # Re-exported names of the two parent packages, so that `using CategoricalInfluenceDiagrams`
 # is a superset of `using CategoricalBayesianNetworks` and `using InfluenceDiagrams`. The two
@@ -147,32 +147,32 @@ end
 
 # errors.jl
 export OpenInfluenceDiagramError, ObservabilityMismatchError, DiagramInterfaceError,
-       NoForgettingError, DuplicatePolicyError, RewardCertificateError
+    NoForgettingError, DuplicatePolicyError, RewardCertificateError
 # open.jl
 export InfluenceDiagramCospanObUntyped, InfluenceDiagramCospanUntyped,
-       InfluenceDiagramCospanOb, InfluenceDiagramCospan, OpenInfluenceDiagramOb,
-       OpenInfluenceDiagram, OBSERVABILITY, structured_cospan, observability,
-       input_observability, output_observability, observed_inputs, observed_outputs,
-       IDEvent, derivation_card
+    InfluenceDiagramCospanOb, InfluenceDiagramCospan, OpenInfluenceDiagramOb,
+    OpenInfluenceDiagram, OBSERVABILITY, structured_cospan, observability,
+    input_observability, output_observability, observed_inputs, observed_outputs,
+    IDEvent, derivation_card
 # semantics.jl
 export RewardKernel, reward, reward_matrix, identity_reward_kernel, copy_reward_kernel,
-       discard_reward_kernel, swap_reward_kernel, merge_strategies
+    discard_reward_kernel, swap_reward_kernel, merge_strategies
 # optimization.jl
 export contextual_value, contextual_optimize, continuation_value, boundary_law,
-       boundary_state, continuation_effect, evidence_mass, conditional_value
+    boundary_state, continuation_effect, evidence_mass, conditional_value
 # games.jl
 export component_contexts, regrets, is_equilibrium, best_response_dynamics, policy_regrets,
-       is_policy_equilibrium, shared_policy_search
+    is_policy_equilibrium, shared_policy_search
 # certificates.jl
 export export_reward_certificate, export_composition_certificate, export_tensor_certificate,
-       export_colimit_certificate
+    export_colimit_certificate
 # stratification.jl
 export SchInfluenceDiagramStruct, InfluenceDiagramStruct, unlabel_influence_diagram,
-       TypedInfluenceDiagram, id_type_net, typed_influence_diagram,
-       stratum_influence_diagram, StratifiedInfluenceDiagram, lift_utilities
+    TypedInfluenceDiagram, id_type_net, typed_influence_diagram,
+    stratum_influence_diagram, StratifiedInfluenceDiagram, lift_utilities
 # copy_discard.jl (plus MarkovCategories' copy-discard theory hooks)
 export ThCopyDiscardCategory, AbstractCopyDiscardOb, AbstractCopyDiscardHom,
-       copy_discard_laws, RewardSpace, RewardMorphism, evaluate_reward
+    copy_discard_laws, RewardSpace, RewardMorphism, evaluate_reward
 # morphisms.jl
 export InfluenceDiagramMorphism, influence_diagram_morphism, pushforward_utilities
 # wiring.jl

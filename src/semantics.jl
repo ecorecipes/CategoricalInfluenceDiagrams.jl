@@ -76,8 +76,10 @@ The reward table of `r` as a `length(codom) × length(dom)` matrix, with rows an
 ordered as `kernel_matrix(kernel(r))`. Its column sums are the expected rewards given each
 input state.
 """
-reward_matrix(r::RewardKernel) = reshape(r.reward, length(r.kernel.codom),
-                                         length(r.kernel.dom))
+reward_matrix(r::RewardKernel) = reshape(
+    r.reward, length(r.kernel.codom),
+    length(r.kernel.dom)
+)
 
 """
     dom(r::RewardKernel) -> FiniteSpace
@@ -101,7 +103,7 @@ tables; the keywords (`atol`, `rtol`) are passed to both comparisons.
 """
 function Base.isapprox(a::RewardKernel, b::RewardKernel; kwargs...)
     return isapprox(a.kernel, b.kernel; kwargs...) && size(a.reward) == size(b.reward) &&
-           isapprox(a.reward, b.reward; kwargs...)
+        isapprox(a.reward, b.reward; kwargs...)
 end
 
 function Base.show(io::IO, r::RewardKernel)
@@ -110,7 +112,7 @@ end
 
 # The reward table as an unchecked `FiniteKernel`, so that `compose_kernel` and
 # `tensor_kernel` do its linear algebra.
-_reward_kernel(r::RewardKernel) = FiniteKernel(dom(r), codom(r), r.reward; check=false)
+_reward_kernel(r::RewardKernel) = FiniteKernel(dom(r), codom(r), r.reward; check = false)
 
 """
     compose(a::RewardKernel, b::RewardKernel, cs::RewardKernel...) -> RewardKernel
@@ -130,7 +132,7 @@ function compose(a::RewardKernel, b::RewardKernel)
     return RewardKernel(K, W)
 end
 function compose(a::RewardKernel, b::RewardKernel, c::RewardKernel, cs::RewardKernel...)
-    return foldl(compose, (c, cs...); init=compose(a, b))
+    return foldl(compose, (c, cs...); init = compose(a, b))
 end
 
 ⋅(a::RewardKernel, b::RewardKernel) = compose(a, b)
@@ -150,7 +152,7 @@ function otimes(a::RewardKernel, b::RewardKernel)
     return RewardKernel(K, W)
 end
 function otimes(a::RewardKernel, b::RewardKernel, c::RewardKernel, cs::RewardKernel...)
-    return foldl(otimes, (c, cs...); init=otimes(a, b))
+    return foldl(otimes, (c, cs...); init = otimes(a, b))
 end
 
 ⊗(a::RewardKernel, b::RewardKernel) = otimes(a, b)
@@ -199,7 +201,7 @@ composite built by `compose` or `glue` have distinct decision names, and a strat
 each decision once.
 """
 function merge_strategies(σs::Strategy...)
-    out = Dict{Symbol,AbstractPolicy}()
+    out = Dict{Symbol, AbstractPolicy}()
     for σ in σs, d in sort!(collect(keys(σ)))
         haskey(out, d) && throw(DuplicatePolicyError(d))
         out[d] = σ[d]
@@ -217,8 +219,10 @@ end
 function _lookup_utility(id::AbstractInfluenceDiagram, u::Integer, us::AbstractDict{Symbol})
     return get(us, utility_name(id, u), nothing)
 end
-function _lookup_utility(id::AbstractInfluenceDiagram, u::Integer,
-                         us::AbstractDict{<:KernelRef})
+function _lookup_utility(
+        id::AbstractInfluenceDiagram, u::Integer,
+        us::AbstractDict{<:KernelRef}
+    )
     ref = subpart(id, u, :utility_ref)
     return ref isa KernelRef && !(ref isa NoRef) ? get(us, ref, nothing) : nothing
 end
@@ -236,8 +240,10 @@ end
 # The policy factors of `id` under `σ`: for each decision, the kernel of its policy (one-hot
 # for a deterministic policy, a behavioural table for a stochastic one, ADR 0022) on
 # (action, information...) at the positions `pos`.
-function _policy_factors(id::AbstractInfluenceDiagram, σ::Strategy,
-                         pos::AbstractDict{Int,Int})
+function _policy_factors(
+        id::AbstractInfluenceDiagram, σ::Strategy,
+        pos::AbstractDict{Int, Int}
+    )
     missing = missing_policies(σ, id)
     isempty(missing) || throw(IncompleteStrategyError(missing))
     out = _Factor[]
@@ -255,8 +261,10 @@ function _policy_factors(id::AbstractInfluenceDiagram, σ::Strategy,
 end
 
 # The utility factors of `id`, each on its scope at the positions `pos`.
-function _utility_factors(id::AbstractInfluenceDiagram, utilities::AbstractDict,
-                          pos::AbstractDict{Int,Int})
+function _utility_factors(
+        id::AbstractInfluenceDiagram, utilities::AbstractDict,
+        pos::AbstractDict{Int, Int}
+    )
     out = _Factor[]
     for u in parts(id, :Utility)
         name = utility_name(id, u)
@@ -279,16 +287,16 @@ end
 
 # Checked evidence: variable name => observed state (hard evidence) or likelihood vector
 # over the variable's states (soft evidence).
-const _Evidence = Dict{Symbol,Union{Symbol,Vector{Float64}}}
+const _Evidence = Dict{Symbol, Union{Symbol, Vector{Float64}}}
 
 # The hard part of the evidence, as the error types of ADR 0012 and ADR 0014 record it.
-_hard(ev::AbstractDict) = Dict{Symbol,Symbol}(x => s for (x, s) in ev if s isa Symbol)
+_hard(ev::AbstractDict) = Dict{Symbol, Symbol}(x => s for (x, s) in ev if s isa Symbol)
 
 # The evidence entries `ev` (`nothing`, a pair, a vector of pairs or a dictionary) as pairs,
 # each a variable name with a state or a likelihood vector.
 function _evidence_pairs(ev)
-    ev === nothing && return Pair{Symbol,Any}[]
-    ev isa Union{Pair,AbstractVector,AbstractDict} ||
+    ev === nothing && return Pair{Symbol, Any}[]
+    ev isa Union{Pair, AbstractVector, AbstractDict} ||
         throw(ArgumentError("evidence must be a pair, a vector of pairs or a dictionary of variable name => state or likelihood vector, not a $(typeof(ev))"))
     pairs_ = ev isa Pair ? Any[ev] : collect(Any, ev)
     for p in pairs_
@@ -296,14 +304,18 @@ function _evidence_pairs(ev)
             (p.second isa Symbol || p.second isa AbstractVector{<:Real}) ||
             throw(ArgumentError("evidence must map variable names (Symbols) to states (Symbols) or likelihood vectors, not $(repr(p))"))
     end
-    return Pair{Symbol,Any}[p.first => (p.second isa Symbol ? p.second :
-                                        convert(Vector{Float64}, collect(p.second)))
-                            for p in pairs_]
+    return Pair{Symbol, Any}[
+        p.first => (
+            p.second isa Symbol ? p.second :
+                convert(Vector{Float64}, collect(p.second))
+        )
+            for p in pairs_
+    ]
 end
 
 # Add the evidence pairs `pairs_` to `d`, two entries for one name being an `ArgumentError`
 # unless they are equal; `what` names the source in the message.
-function _join_evidence!(d::_Evidence, pairs_, what::AbstractString="the evidence")
+function _join_evidence!(d::_Evidence, pairs_, what::AbstractString = "the evidence")
     for (x, s) in pairs_
         haskey(d, x) && d[x] != s &&
             throw(ArgumentError("$what gives :$x two different observations, $(repr(d[x])) and $(repr(s))"))
@@ -337,8 +349,12 @@ function _evidence(o::OpenInfluenceDiagram, ev)
             end
             dec = InfluenceDiagrams.decision_of(id, v)
             dec === nothing ||
-                throw(EvidenceOnActionError(x, decision_name(id, dec),
-                                            s isa Symbol ? s : :likelihood))
+                throw(
+                EvidenceOnActionError(
+                    x, decision_name(id, dec),
+                    s isa Symbol ? s : :likelihood
+                )
+            )
         end
     end
     return d
@@ -359,18 +375,20 @@ end
 # policy factors (one per variable that is not an input), the `n` of ADR 0014's budget, and
 # whether the binary64 run computed a product of nonzero operands below `floatmin` (ADR
 # 0014's shared trust rule: such a run decides nothing about the evidence mass).
-function _interpret_tables(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                           utilities::AbstractDict, σ::Strategy, ev::AbstractDict,
-                           conv; max_states::Integer=DEFAULT_MAX_STATES,
-                           atol::Real=DEFAULT_ATOL)
+function _interpret_tables(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy, ev::AbstractDict,
+        conv; max_states::Integer = DEFAULT_MAX_STATES,
+        atol::Real = DEFAULT_ATOL
+    )
     id = apex(o)
     in_ids, out_ids = input_variables(o), output_variables(o)
     ids = collect(parts(id, :Variable))
-    n = prod(BigInt[nstates(id, v) for v in ids]; init=big(1))
+    n = prod(BigInt[nstates(id, v) for v in ids]; init = big(1))
     n <= max_states || throw(ModelTooLargeError(Int(min(n, typemax(Int))), max_states))
-    pos = Dict{Int,Int}(v => i for (i, v) in enumerate(ids))
+    pos = Dict{Int, Int}(v => i for (i, v) in enumerate(ids))
     dims = Tuple(nstates(id, v) for v in ids)
-    factors = _factors(id, kernels, pos; atol=atol)
+    factors = _factors(id, kernels, pos; atol = atol)
     negative = any(f -> any(<(0), f.table), factors)
     append!(factors, _policy_factors(id, σ, pos))
     nfactors = length(factors)
@@ -418,7 +436,7 @@ function _interpret_tables(o::OpenInfluenceDiagram, kernels::AbstractDict,
         R === Float64 && !iszero(u) && (underflow |= iszero(pu) || tiny(pu))
         W[idx...] += pu
     end
-    return (X=X, Y=Y, K=T, W=W, negative=negative, nfactors=nfactors, underflow=underflow)
+    return (X = X, Y = Y, K = T, W = W, negative = negative, nfactors = nfactors, underflow = underflow)
 end
 
 """
@@ -498,27 +516,33 @@ Functoriality, checked numerically by the test suite against the closed-composit
 `interpret(compose(A, B), merge_strategies(σ, τ)) ≈ compose(interpret(A, σ),
 interpret(B, τ))`, and likewise for `otimes`, with and without evidence.
 """
-function interpret(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                   utilities::AbstractDict, σ::Strategy; evidence=nothing,
-                   max_states::Integer=DEFAULT_MAX_STATES, atol::Real=DEFAULT_ATOL)
+function interpret(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; evidence = nothing,
+        max_states::Integer = DEFAULT_MAX_STATES, atol::Real = DEFAULT_ATOL
+    )
     validate(o)
     ev = _evidence(o, evidence)
-    t = _interpret_tables(o, kernels, utilities, σ, ev, identity; max_states=max_states,
-                          atol=atol)
-    K = isempty(ev) ? FiniteKernel(t.X, t.Y, t.K; atol=_joint_atol(atol, t.nfactors)) :
-        FiniteKernel(t.X, t.Y, t.K; check=false)
+    t = _interpret_tables(
+        o, kernels, utilities, σ, ev, identity; max_states = max_states,
+        atol = atol
+    )
+    K = isempty(ev) ? FiniteKernel(t.X, t.Y, t.K; atol = _joint_atol(atol, t.nfactors)) :
+        FiniteKernel(t.X, t.Y, t.K; check = false)
     return RewardKernel(K, t.W)
 end
 
 # The kernels, utilities and evidence of a model, its own evidence joined with `extra`.
-function _model_tables(m::InfluenceDiagramModel, extra=nothing)
+function _model_tables(m::InfluenceDiagramModel, extra = nothing)
     ev = _Evidence(x => s for (x, s) in BayesianNetworks.evidence(m))
     _join_evidence!(ev, _evidence_pairs(extra), "the model's evidence and the keyword")
     return kernels(m), bound_utilities(m), ev
 end
 
-function interpret(o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
-                   σ::Strategy=strategy(m); evidence=nothing, kw...)
+function interpret(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
+        σ::Strategy = strategy(m); evidence = nothing, kw...
+    )
     ks, us, ev = _model_tables(m, evidence)
-    return interpret(o, ks, us, σ; evidence=ev, kw...)
+    return interpret(o, ks, us, σ; evidence = ev, kw...)
 end

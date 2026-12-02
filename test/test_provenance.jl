@@ -4,28 +4,44 @@ using Dates: DateTime
     @testset "IDEvent equality and hash ignore wall-clock time" begin
         t1 = DateTime(2026, 1, 1, 12, 0, 0)
         t2 = DateTime(2026, 11, 29, 18, 30, 0)
-        e1 = IDEvent(:compose, :composite, [:Weather, :Forecast];
-                     witness=(variables=3, mechanisms=2, decisions=1, utilities=1),
-                     note="serial join", time=t1)
-        e2 = IDEvent(:compose, :composite, [:Weather, :Forecast];
-                     witness=(variables=3, mechanisms=2, decisions=1, utilities=1),
-                     note="serial join", time=t2)
-        e3 = IDEvent(:compose, :composite, [:Weather, :Forecast],
-                     (variables=3, mechanisms=2, decisions=1, utilities=1), "serial join",
-                     t2)
+        e1 = IDEvent(
+            :compose, :composite, [:Weather, :Forecast];
+            witness = (variables = 3, mechanisms = 2, decisions = 1, utilities = 1),
+            note = "serial join", time = t1
+        )
+        e2 = IDEvent(
+            :compose, :composite, [:Weather, :Forecast];
+            witness = (variables = 3, mechanisms = 2, decisions = 1, utilities = 1),
+            note = "serial join", time = t2
+        )
+        e3 = IDEvent(
+            :compose, :composite, [:Weather, :Forecast],
+            (variables = 3, mechanisms = 2, decisions = 1, utilities = 1), "serial join",
+            t2
+        )
         @test e1 == e2 == e3
         @test hash(e1) == hash(e2) == hash(e3)
         @test e1.time == t1 && e2.time == t2
-        @test e1 != IDEvent(:glue, :composite, [:Weather, :Forecast];
-                            witness=e1.witness, note=e1.note, time=t1)
-        @test e1 != IDEvent(:compose, :other, [:Weather, :Forecast];
-                            witness=e1.witness, note=e1.note, time=t1)
-        @test e1 != IDEvent(:compose, :composite, [:Weather];
-                            witness=e1.witness, note=e1.note, time=t1)
-        @test e1 != IDEvent(:compose, :composite, [:Weather, :Forecast];
-                            witness=nothing, note=e1.note, time=t1)
-        @test e1 != IDEvent(:compose, :composite, [:Weather, :Forecast];
-                            witness=e1.witness, note="other", time=t1)
+        @test e1 != IDEvent(
+            :glue, :composite, [:Weather, :Forecast];
+            witness = e1.witness, note = e1.note, time = t1
+        )
+        @test e1 != IDEvent(
+            :compose, :other, [:Weather, :Forecast];
+            witness = e1.witness, note = e1.note, time = t1
+        )
+        @test e1 != IDEvent(
+            :compose, :composite, [:Weather];
+            witness = e1.witness, note = e1.note, time = t1
+        )
+        @test e1 != IDEvent(
+            :compose, :composite, [:Weather, :Forecast];
+            witness = nothing, note = e1.note, time = t1
+        )
+        @test e1 != IDEvent(
+            :compose, :composite, [:Weather, :Forecast];
+            witness = e1.witness, note = "other", time = t1
+        )
         @test occursin("IDEvent(:compose, :composite", sprint(show, e1))
         @test occursin("serial join", sprint(show, e1))
     end
@@ -57,9 +73,11 @@ using Dates: DateTime
         @test history(B)[1].witness.utilities == 1
         @test history(B)[1].witness.observed_inputs == [:Forecast]
 
-        bn = bayesnet(:Climate => [:dry, :wet], :Soil => [:low, :high];
-                      mechanisms=[:Soil => :Climate], closed=false)
-        obn = Open(bn; inputs=[:Climate], outputs=[:Soil])
+        bn = bayesnet(
+            :Climate => [:dry, :wet], :Soil => [:low, :high];
+            mechanisms = [:Soil => :Climate], closed = false
+        )
+        obn = Open(bn; inputs = [:Climate], outputs = [:Soil])
         emb1 = OpenInfluenceDiagram(obn)
         emb2 = Open(obn)
         @test emb1 == emb2
@@ -93,7 +111,7 @@ using Dates: DateTime
         push!(h, IDEvent(:open, :fake))
         @test length(history(C)) == 3
 
-        G = glue(A, B; along=[:Weather => :Weather, :Forecast => :Forecast])
+        G = glue(A, B; along = [:Weather => :Weather, :Forecast => :Forecast])
         @test [e.kind for e in history(G)] == [:open, :open, :glue]
         ev_g = last(history(G))
         @test ev_g.inputs == [:Weather, :Forecast]
@@ -102,11 +120,11 @@ using Dates: DateTime
 
         # Glue with rename still merges original histories.
         renamed = rename_variable(umbrella_decision_diagram(), :Forecast => :Signal)
-        Br = Open(renamed; inputs=[:Weather, :Signal], observed=[:Signal])
-        Gr = glue(A, Br; along=[:Weather => :Weather, :Forecast => :Signal])
+        Br = Open(renamed; inputs = [:Weather, :Signal], observed = [:Signal])
+        Gr = glue(A, Br; along = [:Weather => :Weather, :Forecast => :Signal])
         @test [e.kind for e in history(Gr)] == [:open, :open, :glue]
         @test last(history(Gr)).witness.along ==
-              [:Weather => :Weather, :Forecast => :Signal]
+            [:Weather => :Weather, :Forecast => :Signal]
 
         T = otimes(A, B)
         @test [e.kind for e in history(T)] == [:open, :open, :otimes]
@@ -133,14 +151,16 @@ using Dates: DateTime
 
     @testset "mathematical equality ignores provenance history" begin
         C = compose(A, B)
-        G = glue(A, B; along=[:Weather => :Weather, :Forecast => :Forecast])
+        G = glue(A, B; along = [:Weather => :Weather, :Forecast => :Forecast])
         @test history(C) != history(G)
         @test C == G
         @test hash(C) == hash(G)
 
         # Bare constructor has empty history, yet compares equal to `Open(...)`.
-        bare = OpenInfluenceDiagram(structured_cospan(B), input_observability(B),
-                                    output_observability(B))
+        bare = OpenInfluenceDiagram(
+            structured_cospan(B), input_observability(B),
+            output_observability(B)
+        )
         @test isempty(history(bare))
         @test bare == B && hash(bare) == hash(B)
 
@@ -149,16 +169,16 @@ using Dates: DateTime
         left_assoc = compose(compose(A, I), B)
         right_assoc = compose(A, compose(I, B))
         @test [e.kind for e in history(left_assoc)] ==
-              [:open, :id, :compose, :open, :compose]
+            [:open, :id, :compose, :open, :compose]
         @test [e.kind for e in history(right_assoc)] ==
-              [:open, :id, :open, :compose, :compose]
+            [:open, :id, :open, :compose, :compose]
         @test history(left_assoc) != history(right_assoc)
         @test left_assoc == right_assoc
     end
 
     @testset "derivation_card" begin
         C = compose(A, B)
-        card = derivation_card(C; title="Umbrella composite")
+        card = derivation_card(C; title = "Umbrella composite")
         @test occursin("# Derivation card: Umbrella composite", card)
         @test occursin("## Structure", card)
         @test occursin("## Interfaces and observability", card)
@@ -173,8 +193,10 @@ using Dates: DateTime
         @test occursin("`observed`", card_b)
         @test occursin("`hidden`", card_b)
 
-        bare = OpenInfluenceDiagram(structured_cospan(B), input_observability(B),
-                                    output_observability(B))
+        bare = OpenInfluenceDiagram(
+            structured_cospan(B), input_observability(B),
+            output_observability(B)
+        )
         @test occursin("*No recorded events.*", derivation_card(bare))
     end
 end

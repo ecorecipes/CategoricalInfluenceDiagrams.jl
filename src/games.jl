@@ -27,7 +27,7 @@ all of the evidence ([`conditional_value`](@ref)), which every component maximis
 # The components' decision names, checked to be owned by one component each.
 function _component_decisions(components::AbstractVector{<:OpenInfluenceDiagram})
     names = [unique(decision_names(apex(o))) for o in components]
-    seen = Dict{Symbol,Int}()
+    seen = Dict{Symbol, Int}()
     for (i, ds) in enumerate(names), d in ds
         haskey(seen, d) &&
             throw(ArgumentError("decision :$d is in components $(seen[d]) and $i; each decision must belong to one component of the chain"))
@@ -38,22 +38,26 @@ end
 
 # The composite of the chain, by `compose` (which validates, and checks rule 6 unless
 # `no_forgetting = false`).
-function _chain_composite(components::AbstractVector{<:OpenInfluenceDiagram},
-                          no_forgetting::Bool)
+function _chain_composite(
+        components::AbstractVector{<:OpenInfluenceDiagram},
+        no_forgetting::Bool
+    )
     isempty(components) && throw(ArgumentError("the chain has no components"))
-    return foldl((f, g) -> compose(f, g; no_forgetting=no_forgetting), components)
+    return foldl((f, g) -> compose(f, g; no_forgetting = no_forgetting), components)
 end
 
 # The chain checked: nonempty, composable, decisions owned once.
-function _check_chain(components::AbstractVector{<:OpenInfluenceDiagram},
-                      no_forgetting::Bool)
+function _check_chain(
+        components::AbstractVector{<:OpenInfluenceDiagram},
+        no_forgetting::Bool
+    )
     _chain_composite(components, no_forgetting)
     return _component_decisions(components)
 end
 
 # The policies of `σ` for the decision names `ds`; a missing one is left to `interpret`.
 function _restrict(σ::Strategy, ds::AbstractVector{Symbol})
-    return Strategy(Dict{Symbol,AbstractPolicy}(d => σ[d] for d in ds if haskey(σ, d)))
+    return Strategy(Dict{Symbol, AbstractPolicy}(d => σ[d] for d in ds if haskey(σ, d)))
 end
 
 # The evidence of a chain partitioned by component: each variable of `ev` is assigned to
@@ -75,62 +79,74 @@ end
 # Whether the chain is valued given evidence: evidence in a component or a context that
 # carries evidence mass (a state prior or an effect continuation).
 function _conditional_mode(evidence, prior, continuation)
-    return (evidence !== nothing &&
-            !isempty(evidence)) ||
-           prior isa RewardKernel ||
-           continuation isa RewardKernel
+    return (
+        evidence !== nothing &&
+            !isempty(evidence)
+    ) ||
+        prior isa RewardKernel ||
+        continuation isa RewardKernel
 end
 
 # A prior or state on `X` as a state reward kernel `I → X`, an effect or continuation on `Y`
 # as an effect reward kernel `Y → I`.
 function _as_state(prior, X::FiniteSpace, atol::Real)
     ν, ρ = _state_vectors(prior, X, atol)
-    return RewardKernel(FiniteKernel(FiniteSpace(), X, reshape(ν, size(X)); check=false),
-                        reshape(ρ === nothing ? zeros(length(ν)) : ρ, size(X)))
+    return RewardKernel(
+        FiniteKernel(FiniteSpace(), X, reshape(ν, size(X)); check = false),
+        reshape(ρ === nothing ? zeros(length(ν)) : ρ, size(X))
+    )
 end
 function _as_effect(continuation, Y::FiniteSpace, atol::Real)
     m, c = _effect_vectors(continuation, Y, atol)
-    return RewardKernel(FiniteKernel(Y, FiniteSpace(),
-                                     reshape(m === nothing ? ones(length(c)) : m, size(Y));
-                                     check=false), reshape(c, size(Y)))
+    return RewardKernel(
+        FiniteKernel(
+            Y, FiniteSpace(),
+            reshape(m === nothing ? ones(length(c)) : m, size(Y));
+            check = false
+        ), reshape(c, size(Y))
+    )
 end
 
 # The contexts of the reward kernels `rs` of a chain given evidence: the forward pass of
 # states and the backward pass of effects.
-function _chain_states_effects(rs::AbstractVector{<:RewardKernel}, prior, continuation,
-                               atol::Real)
+function _chain_states_effects(
+        rs::AbstractVector{<:RewardKernel}, prior, continuation,
+        atol::Real
+    )
     n = length(rs)
     ss = Vector{RewardKernel}(undef, n)
     es = Vector{RewardKernel}(undef, n)
     ss[1] = _as_state(prior, dom(rs[1]), atol)
     for i in 1:(n - 1)
-        ss[i + 1] = boundary_state(rs[i]; prior=ss[i], atol=atol)
+        ss[i + 1] = boundary_state(rs[i]; prior = ss[i], atol = atol)
     end
     es[n] = _as_effect(continuation, codom(rs[n]), atol)
     for i in n:-1:2
-        es[i - 1] = continuation_effect(rs[i]; continuation=es[i], atol=atol)
+        es[i - 1] = continuation_effect(rs[i]; continuation = es[i], atol = atol)
     end
-    return [(prior=ss[i], continuation=es[i]) for i in 1:n]
+    return [(prior = ss[i], continuation = es[i]) for i in 1:n]
 end
 
 # The contexts of the reward kernels `rs` of a chain: the forward pass of boundary laws and
 # the backward pass of value functions; given evidence, of states and effects.
-function _chain_contexts(rs::AbstractVector{<:RewardKernel}, prior, continuation,
-                         atol::Real;
-                         conditional::Bool=false)
+function _chain_contexts(
+        rs::AbstractVector{<:RewardKernel}, prior, continuation,
+        atol::Real;
+        conditional::Bool = false
+    )
     conditional && return _chain_states_effects(rs, prior, continuation, atol)
     n = length(rs)
     μs = Vector{Vector{Float64}}(undef, n)
     cs = Vector{Vector{Float64}}(undef, n)
     μs[1] = _prior_vector(prior, dom(rs[1]), atol)
     for i in 1:(n - 1)
-        μs[i + 1] = boundary_law(rs[i]; prior=μs[i], atol=atol)
+        μs[i + 1] = boundary_law(rs[i]; prior = μs[i], atol = atol)
     end
     cs[n] = _continuation_vector(continuation, codom(rs[n]))
     for i in n:-1:2
-        cs[i - 1] = continuation_value(rs[i]; continuation=cs[i])
+        cs[i - 1] = continuation_value(rs[i]; continuation = cs[i])
     end
-    return [(prior=μs[i], continuation=cs[i]) for i in 1:n]
+    return [(prior = μs[i], continuation = cs[i]) for i in 1:n]
 end
 
 """
@@ -173,16 +189,22 @@ exactly the whole chain's expected utility given all of the evidence, for every 
 `eᵢ` is the evidence assigned to component `i`. A variable of the evidence on no component
 raises `UnknownVariableError`.
 """
-function component_contexts(components::AbstractVector{<:OpenInfluenceDiagram},
-                            kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
-                            prior=nothing, continuation=nothing, evidence=nothing,
-                            no_forgetting::Bool=true, atol::Real=DEFAULT_ATOL, kw...)
+function component_contexts(
+        components::AbstractVector{<:OpenInfluenceDiagram},
+        kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
+        prior = nothing, continuation = nothing, evidence = nothing,
+        no_forgetting::Bool = true, atol::Real = DEFAULT_ATOL, kw...
+    )
     names = _check_chain(components, no_forgetting)
     evs = _component_evidence(components, evidence)
-    rs = [interpret(o, kernels, utilities, _restrict(σ, ds); evidence=e, atol=atol, kw...)
-          for (o, ds, e) in zip(components, names, evs)]
-    return _chain_contexts(rs, prior, continuation, atol;
-                           conditional=_conditional_mode(evidence, prior, continuation))
+    rs = [
+        interpret(o, kernels, utilities, _restrict(σ, ds); evidence = e, atol = atol, kw...)
+            for (o, ds, e) in zip(components, names, evs)
+    ]
+    return _chain_contexts(
+        rs, prior, continuation, atol;
+        conditional = _conditional_mode(evidence, prior, continuation)
+    )
 end
 
 """
@@ -220,45 +242,63 @@ observe its inputs: a policy cannot depend on a hidden input, so a component wit
 have no strategy optimal from every input state, and then every perfect regret it has is
 positive. Perfect regrets take no evidence (`ArgumentError`).
 """
-function regrets(components::AbstractVector{<:OpenInfluenceDiagram}, kernels::AbstractDict,
-                 utilities::AbstractDict, σ::Strategy; prior=nothing, continuation=nothing,
-                 evidence=nothing, perfect::Bool=false, no_forgetting::Bool=true,
-                 max_policies::Integer=1_000_000, atol::Real=DEFAULT_ATOL,
-                 max_states::Integer=DEFAULT_MAX_STATES)
+function regrets(
+        components::AbstractVector{<:OpenInfluenceDiagram}, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; prior = nothing, continuation = nothing,
+        evidence = nothing, perfect::Bool = false, no_forgetting::Bool = true,
+        max_policies::Integer = 1_000_000, atol::Real = DEFAULT_ATOL,
+        max_states::Integer = DEFAULT_MAX_STATES
+    )
     conditional = _conditional_mode(evidence, prior, continuation)
     perfect && conditional &&
         throw(ArgumentError("perfect regrets take no evidence and no state or effect context"))
     names = _check_chain(components, no_forgetting)
     evs = _component_evidence(components, evidence)
-    rs = [interpret(o, kernels, utilities, _restrict(σ, ds); evidence=e, atol=atol,
-                    max_states=max_states)
-          for (o, ds, e) in zip(components, names, evs)]
-    ctx = _chain_contexts(rs, prior, continuation, atol; conditional=conditional)
-    perfect && return [isempty(names[i]) ? 0.0 :
-                       _perfect_regret(components[i], rs[i], kernels, utilities,
-                                       ctx[i].continuation; max_policies=max_policies,
-                                       atol=atol, max_states=max_states)
-                       for i in eachindex(components)]
-    return [isempty(names[i]) ? 0.0 :
-            _best_response(components[i], kernels, utilities, ctx[i], evs[i];
-                           max_policies=max_policies, atol=atol,
-                           max_states=max_states).expected_utility -
+    rs = [
+        interpret(
+            o, kernels, utilities, _restrict(σ, ds); evidence = e, atol = atol,
+            max_states = max_states
+        )
+            for (o, ds, e) in zip(components, names, evs)
+    ]
+    ctx = _chain_contexts(rs, prior, continuation, atol; conditional = conditional)
+    perfect && return [
+        isempty(names[i]) ? 0.0 :
+            _perfect_regret(
+                components[i], rs[i], kernels, utilities,
+                ctx[i].continuation; max_policies = max_policies,
+                atol = atol, max_states = max_states
+            )
+            for i in eachindex(components)
+    ]
+    return [
+        isempty(names[i]) ? 0.0 :
+            _best_response(
+                components[i], kernels, utilities, ctx[i], evs[i];
+                max_policies = max_policies, atol = atol,
+                max_states = max_states
+            ).expected_utility -
             _context_value(rs[i], ctx[i], conditional, atol)
-            for i in eachindex(components)]
+            for i in eachindex(components)
+    ]
 end
 
 # The perfect regret of component `o` (reward kernel `r`) with continuation `c`: the largest
 # gain, over its joint input states `x`, of a best response from `x` over the current value
 # from `x`.
-function _perfect_regret(o::OpenInfluenceDiagram, r::RewardKernel, kernels::AbstractDict,
-                         utilities::AbstractDict, c; kw...)
-    current = continuation_value(r; continuation=c)
+function _perfect_regret(
+        o::OpenInfluenceDiagram, r::RewardKernel, kernels::AbstractDict,
+        utilities::AbstractDict, c; kw...
+    )
+    current = continuation_value(r; continuation = c)
     n = length(current)
     return maximum(1:n) do x
         δ = zeros(n)
         δ[x] = 1.0
-        return contextual_optimize(o, kernels, utilities; prior=δ, continuation=c,
-                                   kw...).expected_utility - current[x]
+        return contextual_optimize(
+            o, kernels, utilities; prior = δ, continuation = c,
+            kw...
+        ).expected_utility - current[x]
     end
 end
 
@@ -266,13 +306,17 @@ end
 # contextual value otherwise.
 function _context_value(r::RewardKernel, ctx, conditional::Bool, atol::Real)
     f = conditional ? conditional_value : contextual_value
-    return f(r; prior=ctx.prior, continuation=ctx.continuation, atol=atol)
+    return f(r; prior = ctx.prior, continuation = ctx.continuation, atol = atol)
 end
 
-function _best_response(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                        utilities::AbstractDict, ctx, ev; kw...)
-    return contextual_optimize(o, kernels, utilities; prior=ctx.prior,
-                               continuation=ctx.continuation, evidence=ev, kw...)
+function _best_response(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, ctx, ev; kw...
+    )
+    return contextual_optimize(
+        o, kernels, utilities; prior = ctx.prior,
+        continuation = ctx.continuation, evidence = ev, kw...
+    )
 end
 
 """
@@ -287,9 +331,11 @@ An equilibrium need not be optimal: two components can each be best responding t
 while a joint change would do better. The global optimum of the closed composite, from
 `optimize`, is always an equilibrium.
 """
-function is_equilibrium(components::AbstractVector{<:OpenInfluenceDiagram},
-                        kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
-                        tol::Real=1e-9, kw...)
+function is_equilibrium(
+        components::AbstractVector{<:OpenInfluenceDiagram},
+        kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
+        tol::Real = 1.0e-9, kw...
+    )
     tol >= 0 || throw(ArgumentError("tol must be nonnegative, got $tol"))
     return all(<=(tol), regrets(components, kernels, utilities, σ; kw...))
 end
@@ -322,13 +368,15 @@ conditional value of the whole chain given all of the evidence
 ([`conditional_value`](@ref)), which each best response maximises and which therefore never
 decreases.
 """
-function best_response_dynamics(components::AbstractVector{<:OpenInfluenceDiagram},
-                                kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
-                                prior=nothing, continuation=nothing, evidence=nothing,
-                                no_forgetting::Bool=true, tol::Real=1e-9,
-                                max_rounds::Integer=100, max_policies::Integer=1_000_000,
-                                atol::Real=DEFAULT_ATOL,
-                                max_states::Integer=DEFAULT_MAX_STATES)
+function best_response_dynamics(
+        components::AbstractVector{<:OpenInfluenceDiagram},
+        kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
+        prior = nothing, continuation = nothing, evidence = nothing,
+        no_forgetting::Bool = true, tol::Real = 1.0e-9,
+        max_rounds::Integer = 100, max_policies::Integer = 1_000_000,
+        atol::Real = DEFAULT_ATOL,
+        max_states::Integer = DEFAULT_MAX_STATES
+    )
     tol >= 0 || throw(ArgumentError("tol must be nonnegative, got $tol"))
     max_rounds >= 1 || throw(ArgumentError("max_rounds must be positive, got $max_rounds"))
     names = _check_chain(components, no_forgetting)
@@ -336,18 +384,24 @@ function best_response_dynamics(components::AbstractVector{<:OpenInfluenceDiagra
     evs = _component_evidence(components, evidence)
     conditional = _conditional_mode(evidence, prior, continuation)
     function value(σ)
-        return (conditional ? conditional_value : contextual_value)(whole, kernels,
-                                                                    utilities,
-                                                                    σ; prior=prior,
-                                                                    continuation=continuation,
-                                                                    evidence=evidence,
-                                                                    atol=atol,
-                                                                    max_states=max_states)
+        return (conditional ? conditional_value : contextual_value)(
+            whole, kernels,
+            utilities,
+            σ; prior = prior,
+            continuation = continuation,
+            evidence = evidence,
+            atol = atol,
+            max_states = max_states
+        )
     end
     function interpret_all(σ)
-        return [interpret(o, kernels, utilities, _restrict(σ, ds); evidence=e,
-                          atol=atol, max_states=max_states)
-                for (o, ds, e) in zip(components, names, evs)]
+        return [
+            interpret(
+                o, kernels, utilities, _restrict(σ, ds); evidence = e,
+                atol = atol, max_states = max_states
+            )
+                for (o, ds, e) in zip(components, names, evs)
+        ]
     end
     values = [value(σ)]
     changed = Int[]
@@ -358,11 +412,13 @@ function best_response_dynamics(components::AbstractVector{<:OpenInfluenceDiagra
         for i in eachindex(components)
             isempty(names[i]) && continue
             rs = interpret_all(σ)
-            ctx = _chain_contexts(rs, prior, continuation, atol; conditional=conditional)[i]
+            ctx = _chain_contexts(rs, prior, continuation, atol; conditional = conditional)[i]
             current = _context_value(rs[i], ctx, conditional, atol)
-            best = _best_response(components[i], kernels, utilities, ctx, evs[i];
-                                  max_policies=max_policies, atol=atol,
-                                  max_states=max_states)
+            best = _best_response(
+                components[i], kernels, utilities, ctx, evs[i];
+                max_policies = max_policies, atol = atol,
+                max_states = max_states
+            )
             best.expected_utility > current + tol || continue
             others = [d for d in keys(σ) if !(d in names[i])]
             σ = merge_strategies(_restrict(σ, others), _restrict(best.strategy, names[i]))
@@ -375,8 +431,10 @@ function best_response_dynamics(components::AbstractVector{<:OpenInfluenceDiagra
             break
         end
     end
-    return (strategy=σ, value=last(values), rounds=rounds, converged=converged,
-            values=values, changed=changed)
+    return (
+        strategy = σ, value = last(values), rounds = rounds, converged = converged,
+        values = values, changed = changed,
+    )
 end
 
 # Shared policies (ADR 0024)
@@ -385,7 +443,7 @@ end
 # The policy groups of a chain: each group of `shared`, then every other decision on its
 # own, in component order; and the component that owns each decision name.
 function _policy_groups(names::AbstractVector{<:AbstractVector{Symbol}}, shared)
-    owner = Dict{Symbol,Int}()
+    owner = Dict{Symbol, Int}()
     for (i, ds) in enumerate(names), d in ds
         owner[d] = i
     end
@@ -420,7 +478,7 @@ end
 
 # The spaces of every decision of the groups, checked to agree in size within a group.
 function _group_spaces(components, groups, owner)
-    spaces = Dict{Symbol,Tuple{FiniteSpace,FiniteSpace}}()
+    spaces = Dict{Symbol, Tuple{FiniteSpace, FiniteSpace}}()
     for g in groups, d in g
         spaces[d] = _decision_spaces(components[owner[d]], d)
     end
@@ -436,7 +494,7 @@ end
 # The strategy with every decision of a group given the policy of the group's first
 # decision, position by position, as a `StochasticPolicy` on its own spaces.
 function _tied(σ::Strategy, groups, spaces)
-    ps = Dict{Symbol,AbstractPolicy}(policies(σ))
+    ps = Dict{Symbol, AbstractPolicy}(policies(σ))
     for g in groups
         length(g) == 1 && continue
         head = first(g)
@@ -448,7 +506,7 @@ function _tied(σ::Strategy, groups, spaces)
         k = policy_kernel(σ[head], spaces[head]...)
         for d in g[2:end]
             J, B = spaces[d]
-            ps[d] = StochasticPolicy(d, FiniteKernel(J, B, k.table; check=false))
+            ps[d] = StochasticPolicy(d, FiniteKernel(J, B, k.table; check = false))
         end
     end
     return Strategy(ps)
@@ -462,7 +520,7 @@ function _row_point_mass(d::Symbol, k::FiniteKernel, (J, B), r::Integer, a::Inte
     m = reshape(t, length(B), :)
     m[:, r] .= 0.0
     m[a, r] = 1.0
-    return StochasticPolicy(d, FiniteKernel(J, B, t; check=false))
+    return StochasticPolicy(d, FiniteKernel(J, B, t; check = false))
 end
 
 """
@@ -501,11 +559,13 @@ mass below binary64's normal range an `ArgumentError`, since the gains divide by
 Regrets are keyed by the first decision of each group. The chain is checked as for
 [`regrets`](@ref).
 """
-function policy_regrets(components::AbstractVector{<:OpenInfluenceDiagram},
-                        kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
-                        shared=Vector{Symbol}[], prior=nothing, continuation=nothing,
-                        evidence=nothing, no_forgetting::Bool=true,
-                        atol::Real=DEFAULT_ATOL, max_states::Integer=DEFAULT_MAX_STATES)
+function policy_regrets(
+        components::AbstractVector{<:OpenInfluenceDiagram},
+        kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
+        shared = Vector{Symbol}[], prior = nothing, continuation = nothing,
+        evidence = nothing, no_forgetting::Bool = true,
+        atol::Real = DEFAULT_ATOL, max_states::Integer = DEFAULT_MAX_STATES
+    )
     names = _check_chain(components, no_forgetting)
     groups, owner = _policy_groups(names, shared)
     spaces = _group_spaces(components, groups, owner)
@@ -513,16 +573,20 @@ function policy_regrets(components::AbstractVector{<:OpenInfluenceDiagram},
     evs = _component_evidence(components, evidence)
     conditional = _conditional_mode(evidence, prior, continuation)
     function interpret_part(i, strategy)
-        return interpret(components[i], kernels, utilities, strategy;
-                         evidence=evs[i], atol=atol,
-                         max_states=max_states)
+        return interpret(
+            components[i], kernels, utilities, strategy;
+            evidence = evs[i], atol = atol,
+            max_states = max_states
+        )
     end
     rs = [interpret_part(i, _restrict(τ, names[i])) for i in eachindex(components)]
-    ctx = _chain_contexts(rs, prior, continuation, atol; conditional=conditional)
+    ctx = _chain_contexts(rs, prior, continuation, atol; conditional = conditional)
     if conditional
         # The chain's conditional value and mass, the same in every component's context.
-        V = conditional_value(rs[1]; prior=ctx[1].prior, continuation=ctx[1].continuation,
-                              atol=atol)
+        V = conditional_value(
+            rs[1]; prior = ctx[1].prior, continuation = ctx[1].continuation,
+            atol = atol
+        )
         function pairing(i, r)
             ν, ρ = _state_vectors(ctx[i].prior, dom(r), atol)
             m, c = _effect_vectors(ctx[i].continuation, codom(r), atol)
@@ -536,11 +600,13 @@ function policy_regrets(components::AbstractVector{<:OpenInfluenceDiagram},
             return (Ni - V * Zi) / Z
         end
     else
-        value = (i, r) -> contextual_value(r; prior=ctx[i].prior,
-                                           continuation=ctx[i].continuation, atol=atol)
+        value = (i, r) -> contextual_value(
+            r; prior = ctx[i].prior,
+            continuation = ctx[i].continuation, atol = atol
+        )
     end
     base = [value(i, rs[i]) for i in eachindex(rs)]
-    out = Dict{Symbol,Float64}()
+    out = Dict{Symbol, Float64}()
     for g in groups
         I, A = spaces[first(g)]
         gains = zeros(length(A), length(I))
@@ -548,7 +614,7 @@ function policy_regrets(components::AbstractVector{<:OpenInfluenceDiagram},
             i = owner[d]
             haskey(τ, d) || throw(IncompleteStrategyError([d]))
             k = policy_kernel(τ[d], spaces[d]...)
-            rest = Dict{Symbol,AbstractPolicy}(policies(_restrict(τ, names[i])))
+            rest = Dict{Symbol, AbstractPolicy}(policies(_restrict(τ, names[i])))
             for r in 1:length(I), a in 1:length(A)
                 rest[d] = _row_point_mass(d, k, spaces[d], r, a)
                 gains[a, r] += value(i, interpret_part(i, Strategy(rest))) - base[i]
@@ -567,9 +633,11 @@ Whether every one of [`policy_regrets`](@ref) is at most `tol`: no policy of the
 shared or not, gains to first order from a change towards a deterministic one (ADR 0024).
 The keywords are those of `policy_regrets`.
 """
-function is_policy_equilibrium(components::AbstractVector{<:OpenInfluenceDiagram},
-                               kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
-                               tol::Real=1e-9, kw...)
+function is_policy_equilibrium(
+        components::AbstractVector{<:OpenInfluenceDiagram},
+        kernels::AbstractDict, utilities::AbstractDict, σ::Strategy;
+        tol::Real = 1.0e-9, kw...
+    )
     tol >= 0 || throw(ArgumentError("tol must be nonnegative, got $tol"))
     return all(<=(tol), values(policy_regrets(components, kernels, utilities, σ; kw...)))
 end
@@ -585,6 +653,7 @@ function _grid_columns(n::Integer, grid::Integer)
         for k in left:-1:0
             fill_columns([prefix; k], left - k)
         end
+        return
     end
     n == 1 ? push!(out, [1.0]) : fill_columns(Int[], grid)
     return out
@@ -616,13 +685,15 @@ strategy found (one
 value and the number of strategies searched. `policy_regrets` at the result measures how far
 from the first-order condition the grid leaves it.
 """
-function shared_policy_search(components::AbstractVector{<:OpenInfluenceDiagram},
-                              kernels::AbstractDict, utilities::AbstractDict;
-                              shared=Vector{Symbol}[], grid::Integer=4, prior=nothing,
-                              continuation=nothing, evidence=nothing,
-                              no_forgetting::Bool=true,
-                              max_strategies::Integer=100_000, atol::Real=DEFAULT_ATOL,
-                              max_states::Integer=DEFAULT_MAX_STATES)
+function shared_policy_search(
+        components::AbstractVector{<:OpenInfluenceDiagram},
+        kernels::AbstractDict, utilities::AbstractDict;
+        shared = Vector{Symbol}[], grid::Integer = 4, prior = nothing,
+        continuation = nothing, evidence = nothing,
+        no_forgetting::Bool = true,
+        max_strategies::Integer = 100_000, atol::Real = DEFAULT_ATOL,
+        max_states::Integer = DEFAULT_MAX_STATES
+    )
     grid >= 1 || throw(ArgumentError("grid must be positive, got $grid"))
     names = _check_chain(components, no_forgetting)
     whole = _chain_composite(components, no_forgetting)
@@ -631,41 +702,57 @@ function shared_policy_search(components::AbstractVector{<:OpenInfluenceDiagram}
     spaces = _group_spaces(components, groups, owner)
     heads = first.(groups)
     columns = Dict(d => _grid_columns(length(spaces[d][2]), grid) for d in heads)
-    total = prod((BigInt(length(columns[d]))^length(spaces[d][1]) for d in heads);
-                 init=BigInt(1))
+    total = prod(
+        (BigInt(length(columns[d]))^length(spaces[d][1]) for d in heads);
+        init = BigInt(1)
+    )
     total > max_strategies && throw(PolicySearchTooLargeError(total, max_strategies))
-    choices = [Iterators.product(ntuple(_ -> eachindex(columns[d]),
-                                        length(spaces[d][1]))...) for d in heads]
+    choices = [
+        Iterators.product(
+            ntuple(
+                _ -> eachindex(columns[d]),
+                length(spaces[d][1])
+            )...
+        ) for d in heads
+    ]
     best, best_value = nothing, -Inf
     for pick in Iterators.product(choices...)
-        ps = Dict{Symbol,AbstractPolicy}()
+        ps = Dict{Symbol, AbstractPolicy}()
         for (d, rows) in zip(heads, pick)
             I, A = spaces[d]
-            t = reduce(hcat, (columns[d][c] for c in rows); init=zeros(length(A), 0))
-            ps[d] = StochasticPolicy(d,
-                                     FiniteKernel(I, A, reshape(t, size(A)..., size(I)...);
-                                                  check=false))
+            t = reduce(hcat, (columns[d][c] for c in rows); init = zeros(length(A), 0))
+            ps[d] = StochasticPolicy(
+                d,
+                FiniteKernel(
+                    I, A, reshape(t, size(A)..., size(I)...);
+                    check = false
+                )
+            )
         end
         σ = Strategy(ps)
         tied = _tied(σ, groups, spaces)
         if conditional
             v = try
-                conditional_value(whole, kernels, utilities, tied; prior=prior,
-                                  continuation=continuation, evidence=evidence, atol=atol,
-                                  max_states=max_states)
+                conditional_value(
+                    whole, kernels, utilities, tied; prior = prior,
+                    continuation = continuation, evidence = evidence, atol = atol,
+                    max_states = max_states
+                )
             catch e
                 e isa ImpossibleEvidenceError || rethrow()
                 continue
             end
         else
-            v = contextual_value(whole, kernels, utilities, tied; prior=prior,
-                                 continuation=continuation, atol=atol,
-                                 max_states=max_states)
+            v = contextual_value(
+                whole, kernels, utilities, tied; prior = prior,
+                continuation = continuation, atol = atol,
+                max_states = max_states
+            )
         end
         if v > best_value
             best, best_value = σ, v
         end
     end
     best === nothing && throw(ImpossibleEvidenceError(_hard(_evidence(whole, evidence))))
-    return (strategy=best, value=best_value, nstrategies=Int(total))
+    return (strategy = best, value = best_value, nstrategies = Int(total))
 end

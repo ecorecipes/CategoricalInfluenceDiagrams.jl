@@ -35,8 +35,10 @@ name share a policy, and then randomising can help (the absent-minded driver,
 # bound, resolved through the apex's references as `interpret` resolves them. The input
 # variables of an open `o` have no mechanism and stay without one: they are the model's
 # exogenous variables, whose law a `DecisionContext` supplies.
-function _bound_model(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                      utilities::AbstractDict; atol::Real=DEFAULT_ATOL)
+function _bound_model(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict; atol::Real = DEFAULT_ATOL
+    )
     id = apex(o)
     m = InfluenceDiagramModel(id)
     for mech in mechanisms(id)
@@ -44,14 +46,18 @@ function _bound_model(o::OpenInfluenceDiagram, kernels::AbstractDict,
         x = variable_name(id, target(id, mech))
         k = resolve_kernel(id, mech, kernels)
         k === nothing && throw(MissingKernelError(x, kernel_ref(id, mech)))
-        m = bind_kernel(m, x => k; atol=atol)
+        m = bind_kernel(m, x => k; atol = atol)
     end
     for u in parts(id, :Utility)
         util = _lookup_utility(id, u, utilities)
         if util === nothing
             ref = subpart(id, u, :utility_ref)
-            throw(MissingUtilityError(utility_name(id, u),
-                                      ref isa KernelRef ? ref : NoRef()))
+            throw(
+                MissingUtilityError(
+                    utility_name(id, u),
+                    ref isa KernelRef ? ref : NoRef()
+                )
+            )
         end
         m = bind_utility(m, utility_name(id, u) => util)
     end
@@ -59,12 +65,14 @@ function _bound_model(o::OpenInfluenceDiagram, kernels::AbstractDict,
 end
 
 # The closed composite `o` as a bound `InfluenceDiagramModel`.
-function _closed_model(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                       utilities::AbstractDict; atol::Real=DEFAULT_ATOL)
+function _closed_model(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict; atol::Real = DEFAULT_ATOL
+    )
     isempty(inputs(o)) && isempty(outputs(o)) ||
         throw(ArgumentError("optimize: the diagram has inputs $(inputs(o)) and outputs $(outputs(o)); only a closed composite is optimised as a whole (optimise an open component with contextual_optimize, against an explicit prior and continuation)"))
     validate(o)
-    return _bound_model(o, kernels, utilities; atol=atol)
+    return _bound_model(o, kernels, utilities; atol = atol)
 end
 
 """
@@ -103,20 +111,22 @@ variable elimination on a composite without no-forgetting (built with
 `no_forgetting = false`; `ExhaustivePolicySearch` solves those) and
 `PolicySearchTooLargeError`.
 """
-function optimize(o::OpenInfluenceDiagram, kernels::AbstractDict, utilities::AbstractDict;
-                  evidence=nothing, backend::DecisionBackend=DecisionVariableElimination(),
-                  atol::Real=DEFAULT_ATOL, kw...)
-    m = _closed_model(o, kernels, utilities; atol=atol)
+function optimize(
+        o::OpenInfluenceDiagram, kernels::AbstractDict, utilities::AbstractDict;
+        evidence = nothing, backend::DecisionBackend = DecisionVariableElimination(),
+        atol::Real = DEFAULT_ATOL, kw...
+    )
+    m = _closed_model(o, kernels, utilities; atol = atol)
     ev = _evidence(o, evidence)
     all(s -> s isa Symbol, values(ev)) ||
         throw(ArgumentError("optimize: likelihood evidence on $(sort!([x for (x, s) in ev if !(s isa Symbol)])) cannot be recorded on an InfluenceDiagrams model, which observes states only; optimise the closed composite with contextual_optimize, which takes it"))
-    isempty(ev) || (m = observe(m, sort!([x => s for (x, s) in ev]; by=first)))
-    return optimize(m, backend; atol=atol, kw...)
+    isempty(ev) || (m = observe(m, sort!([x => s for (x, s) in ev]; by = first)))
+    return optimize(m, backend; atol = atol, kw...)
 end
 
-function optimize(o::OpenInfluenceDiagram, m::InfluenceDiagramModel; evidence=nothing, kw...)
+function optimize(o::OpenInfluenceDiagram, m::InfluenceDiagramModel; evidence = nothing, kw...)
     ks, us, ev = _model_tables(m, evidence)
-    return optimize(o, ks, us; evidence=ev, kw...)
+    return optimize(o, ks, us; evidence = ev, kw...)
 end
 
 # Contexts
@@ -200,7 +210,7 @@ function _effect_vectors(continuation, Y::FiniteSpace, atol::Real)
     return convert(Vector{Float64}, m), vec(reward(continuation))
 end
 
-_colsum(A::AbstractMatrix) = vec(sum(A; dims=1))
+_colsum(A::AbstractMatrix) = vec(sum(A; dims = 1))
 
 # The backward action of `r` on the effect `(m, c)`: `(Kᵀ m, Wᵀ m + Kᵀ c)`, the column sums
 # standing for `Kᵀ 1` and `Wᵀ 1` when `m` is `nothing`.
@@ -279,25 +289,31 @@ mass: `contextual_value(f; prior = μ, continuation = continuation_effect(g; con
 c))`; and the second the state, which carries `f`'s: `contextual_value(g; prior =
 boundary_state(f; prior = μ), continuation = c)`.
 """
-function contextual_value(r::RewardKernel; prior=nothing, continuation=nothing,
-                          atol::Real=DEFAULT_ATOL)
+function contextual_value(
+        r::RewardKernel; prior = nothing, continuation = nothing,
+        atol::Real = DEFAULT_ATOL
+    )
     ν, ρ = _state_vectors(prior, dom(r), atol)
     m, c = _effect_vectors(continuation, codom(r), atol)
     mp, cp = _pull(r, m, c)
     return _pairing_value(ν, ρ, mp, cp)
 end
 
-function contextual_value(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                          utilities::AbstractDict, σ::Strategy; prior=nothing,
-                          continuation=nothing, atol::Real=DEFAULT_ATOL, kw...)
-    r = interpret(o, kernels, utilities, σ; atol=atol, kw...)
-    return contextual_value(r; prior=prior, continuation=continuation, atol=atol)
+function contextual_value(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; prior = nothing,
+        continuation = nothing, atol::Real = DEFAULT_ATOL, kw...
+    )
+    r = interpret(o, kernels, utilities, σ; atol = atol, kw...)
+    return contextual_value(r; prior = prior, continuation = continuation, atol = atol)
 end
 
-function contextual_value(o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
-                          σ::Strategy=strategy(m); evidence=nothing, kw...)
+function contextual_value(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
+        σ::Strategy = strategy(m); evidence = nothing, kw...
+    )
     ks, us, ev = _model_tables(m, evidence)
-    return contextual_value(o, ks, us, σ; evidence=ev, kw...)
+    return contextual_value(o, ks, us, σ; evidence = ev, kw...)
 end
 
 """
@@ -326,23 +342,31 @@ evidence-weighted value from `y`, and the prefix's context also needs the probab
 that evidence from each `y`: pass [`continuation_effect`](@ref), which holds both, rather
 than this vector (ADR 0021).
 """
-function continuation_value(r::RewardKernel; continuation=nothing,
-                            atol::Real=DEFAULT_ATOL)
+function continuation_value(
+        r::RewardKernel; continuation = nothing,
+        atol::Real = DEFAULT_ATOL
+    )
     m, c = _effect_vectors(continuation, codom(r), atol)
     return _pull(r, m, c)[2]
 end
 
-function continuation_value(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                            utilities::AbstractDict, σ::Strategy; continuation=nothing,
-                            atol::Real=DEFAULT_ATOL, kw...)
-    return continuation_value(interpret(o, kernels, utilities, σ; atol=atol, kw...);
-                              continuation=continuation, atol=atol)
+function continuation_value(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; continuation = nothing,
+        atol::Real = DEFAULT_ATOL, kw...
+    )
+    return continuation_value(
+        interpret(o, kernels, utilities, σ; atol = atol, kw...);
+        continuation = continuation, atol = atol
+    )
 end
 
-function continuation_value(o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
-                            σ::Strategy=strategy(m); evidence=nothing, kw...)
+function continuation_value(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
+        σ::Strategy = strategy(m); evidence = nothing, kw...
+    )
     ks, us, ev = _model_tables(m, evidence)
-    return continuation_value(o, ks, us, σ; evidence=ev, kw...)
+    return continuation_value(o, ks, us, σ; evidence = ev, kw...)
 end
 
 """
@@ -366,22 +390,26 @@ boundary given that evidence (ADR 0021).
 
 The diagram forms interpret `o` first, with `interpret`'s arguments and keywords.
 """
-function boundary_law(r::RewardKernel; prior=nothing, atol::Real=DEFAULT_ATOL)
+function boundary_law(r::RewardKernel; prior = nothing, atol::Real = DEFAULT_ATOL)
     ν, _ = _state_vectors(prior, dom(r), atol)
     return kernel_matrix(kernel(r)) * ν
 end
 
-function boundary_law(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                      utilities::AbstractDict, σ::Strategy; prior=nothing,
-                      atol::Real=DEFAULT_ATOL, kw...)
-    r = interpret(o, kernels, utilities, σ; atol=atol, kw...)
-    return boundary_law(r; prior=prior, atol=atol)
+function boundary_law(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; prior = nothing,
+        atol::Real = DEFAULT_ATOL, kw...
+    )
+    r = interpret(o, kernels, utilities, σ; atol = atol, kw...)
+    return boundary_law(r; prior = prior, atol = atol)
 end
 
-function boundary_law(o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
-                      σ::Strategy=strategy(m); evidence=nothing, kw...)
+function boundary_law(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
+        σ::Strategy = strategy(m); evidence = nothing, kw...
+    )
     ks, us, ev = _model_tables(m, evidence)
-    return boundary_law(o, ks, us, σ; evidence=ev, kw...)
+    return boundary_law(o, ks, us, σ; evidence = ev, kw...)
 end
 
 # Contexts with evidence (ADR 0021)
@@ -409,27 +437,33 @@ normalisation needed. Its probability row is [`boundary_law`](@ref).
 The diagram forms interpret `o` first, with `interpret`'s arguments and keywords
 (`evidence` among them).
 """
-function boundary_state(r::RewardKernel; prior=nothing, atol::Real=DEFAULT_ATOL)
+function boundary_state(r::RewardKernel; prior = nothing, atol::Real = DEFAULT_ATOL)
     ν, ρ = _state_vectors(prior, dom(r), atol)
     K, W = kernel_matrix(kernel(r)), reward_matrix(r)
     νp = K * ν
     ρp = ρ === nothing ? W * ν : K * ρ .+ W * ν
     Y = codom(r)
-    return RewardKernel(FiniteKernel(FiniteSpace(), Y, reshape(νp, size(Y)); check=false),
-                        reshape(ρp, size(Y)))
+    return RewardKernel(
+        FiniteKernel(FiniteSpace(), Y, reshape(νp, size(Y)); check = false),
+        reshape(ρp, size(Y))
+    )
 end
 
-function boundary_state(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                        utilities::AbstractDict, σ::Strategy; prior=nothing,
-                        atol::Real=DEFAULT_ATOL, kw...)
-    r = interpret(o, kernels, utilities, σ; atol=atol, kw...)
-    return boundary_state(r; prior=prior, atol=atol)
+function boundary_state(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; prior = nothing,
+        atol::Real = DEFAULT_ATOL, kw...
+    )
+    r = interpret(o, kernels, utilities, σ; atol = atol, kw...)
+    return boundary_state(r; prior = prior, atol = atol)
 end
 
-function boundary_state(o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
-                        σ::Strategy=strategy(m); evidence=nothing, kw...)
+function boundary_state(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
+        σ::Strategy = strategy(m); evidence = nothing, kw...
+    )
     ks, us, ev = _model_tables(m, evidence)
-    return boundary_state(o, ks, us, σ; evidence=ev, kw...)
+    return boundary_state(o, ks, us, σ; evidence = ev, kw...)
 end
 
 """
@@ -457,26 +491,34 @@ chain is split.
 The diagram forms interpret `o` first, with `interpret`'s arguments and keywords
 (`evidence` among them).
 """
-function continuation_effect(r::RewardKernel; continuation=nothing,
-                             atol::Real=DEFAULT_ATOL)
+function continuation_effect(
+        r::RewardKernel; continuation = nothing,
+        atol::Real = DEFAULT_ATOL
+    )
     m, c = _effect_vectors(continuation, codom(r), atol)
     mp, cp = _pull(r, m, c)
     X = dom(r)
-    return RewardKernel(FiniteKernel(X, FiniteSpace(), reshape(mp, size(X)); check=false),
-                        reshape(cp, size(X)))
+    return RewardKernel(
+        FiniteKernel(X, FiniteSpace(), reshape(mp, size(X)); check = false),
+        reshape(cp, size(X))
+    )
 end
 
-function continuation_effect(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                             utilities::AbstractDict, σ::Strategy; continuation=nothing,
-                             atol::Real=DEFAULT_ATOL, kw...)
-    r = interpret(o, kernels, utilities, σ; atol=atol, kw...)
-    return continuation_effect(r; continuation=continuation, atol=atol)
+function continuation_effect(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; continuation = nothing,
+        atol::Real = DEFAULT_ATOL, kw...
+    )
+    r = interpret(o, kernels, utilities, σ; atol = atol, kw...)
+    return continuation_effect(r; continuation = continuation, atol = atol)
 end
 
-function continuation_effect(o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
-                             σ::Strategy=strategy(m); evidence=nothing, kw...)
+function continuation_effect(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
+        σ::Strategy = strategy(m); evidence = nothing, kw...
+    )
     ks, us, ev = _model_tables(m, evidence)
-    return continuation_effect(o, ks, us, σ; evidence=ev, kw...)
+    return continuation_effect(o, ks, us, σ; evidence = ev, kw...)
 end
 
 """
@@ -500,24 +542,30 @@ It is an unnormalised quantity, returned as computed in binary64, and may be zer
 subnormal; [`conditional_value`](@ref) is the entry point that decides impossibility.
 Without evidence it is one, up to the kernels' tolerance.
 """
-function evidence_mass(r::RewardKernel; prior=nothing, continuation=nothing,
-                       atol::Real=DEFAULT_ATOL)
+function evidence_mass(
+        r::RewardKernel; prior = nothing, continuation = nothing,
+        atol::Real = DEFAULT_ATOL
+    )
     ν, _ = _state_vectors(prior, dom(r), atol)
     m, c = _effect_vectors(continuation, codom(r), atol)
     return _pairing_mass(ν, _pull(r, m, c)[1])
 end
 
-function evidence_mass(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                       utilities::AbstractDict, σ::Strategy; prior=nothing,
-                       continuation=nothing, atol::Real=DEFAULT_ATOL, kw...)
-    r = interpret(o, kernels, utilities, σ; atol=atol, kw...)
-    return evidence_mass(r; prior=prior, continuation=continuation, atol=atol)
+function evidence_mass(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; prior = nothing,
+        continuation = nothing, atol::Real = DEFAULT_ATOL, kw...
+    )
+    r = interpret(o, kernels, utilities, σ; atol = atol, kw...)
+    return evidence_mass(r; prior = prior, continuation = continuation, atol = atol)
 end
 
-function evidence_mass(o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
-                       σ::Strategy=strategy(m); evidence=nothing, kw...)
+function evidence_mass(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
+        σ::Strategy = strategy(m); evidence = nothing, kw...
+    )
     ks, us, ev = _model_tables(m, evidence)
-    return evidence_mass(o, ks, us, σ; evidence=ev, kw...)
+    return evidence_mass(o, ks, us, σ; evidence = ev, kw...)
 end
 
 # A binary64 evidence mass decides nothing unless it is finite and at least `floatmin`
@@ -547,8 +595,10 @@ end
 # The conditional value recomputed exactly from the tables `K` and `W` (outputs first, in
 # any arithmetic whose entries convert exactly to `Rational{BigInt}`) between the state
 # `(ν, ρ)` and the effect `(m, c)`, rounded correctly to binary64 (ADR 0016).
-function _exact_conditional(K::AbstractArray, W::AbstractArray, X::FiniteSpace,
-                            Y::FiniteSpace, ν, ρ, m, c, ev::AbstractDict)
+function _exact_conditional(
+        K::AbstractArray, W::AbstractArray, X::FiniteSpace,
+        Y::FiniteSpace, ν, ρ, m, c, ev::AbstractDict
+    )
     Q = Rational{BigInt}
     # `vec` first: broadcasting over a zero-dimensional table would give a scalar.
     Kq = reshape(Q.(vec(K)), length(Y), length(X))
@@ -561,8 +611,12 @@ function _exact_conditional(K::AbstractArray, W::AbstractArray, X::FiniteSpace,
     N = (ρ === nothing ? zero(Q) : sum(Q.(ρ) .* mp)) + sum(νq .* cp)
     iszero(Z) && throw(ImpossibleEvidenceError(_hard(ev)))
     Z < 0 &&
-        throw(IndeterminatePosteriorError(_hard(ev),
-                                          "the evidence mass is negative: a tolerated negative entry gives the evidence a negative probability"))
+        throw(
+        IndeterminatePosteriorError(
+            _hard(ev),
+            "the evidence mass is negative: a tolerated negative entry gives the evidence a negative probability"
+        )
+    )
     return _nearest_binary64(N / Z)
 end
 
@@ -607,58 +661,82 @@ out negative raises it in every form.
 The diagram forms take [`interpret`](@ref interpret(::OpenInfluenceDiagram, ::AbstractDict, ::AbstractDict, ::Strategy))'s
 arguments and errors; the model form also uses the model's evidence.
 """
-function conditional_value(r::RewardKernel; prior=nothing, continuation=nothing,
-                           atol::Real=DEFAULT_ATOL)
+function conditional_value(
+        r::RewardKernel; prior = nothing, continuation = nothing,
+        atol::Real = DEFAULT_ATOL
+    )
     ν, ρ = _state_vectors(prior, dom(r), atol)
     m, c = _effect_vectors(continuation, codom(r), atol)
     Z, N = _mass_and_value(r, ν, ρ, m, c)
     _trusted_mass(Z) && !_pairing_underflows(r, ν, ρ, m, c) && return N / Z
-    return _exact_conditional(kernel(r).table, reward(r), dom(r), codom(r), ν, ρ, m, c,
-                              _Evidence())
+    return _exact_conditional(
+        kernel(r).table, reward(r), dom(r), codom(r), ν, ρ, m, c,
+        _Evidence()
+    )
 end
 
 # The conditional value of the validated `o` under the checked evidence `ev`, between the
 # checked state `(ν, ρ)` and effect `(m, c)`, with ADR 0014's rules.
-function _conditional_value(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                            utilities::AbstractDict, σ::Strategy, ev::AbstractDict,
-                            ν, ρ, m, c; max_states::Integer, atol::Real)
-    t = _interpret_tables(o, kernels, utilities, σ, ev, identity; max_states=max_states,
-                          atol=atol)
-    r = RewardKernel(FiniteKernel(t.X, t.Y, t.K; check=false), t.W)
+function _conditional_value(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy, ev::AbstractDict,
+        ν, ρ, m, c; max_states::Integer, atol::Real
+    )
+    t = _interpret_tables(
+        o, kernels, utilities, σ, ev, identity; max_states = max_states,
+        atol = atol
+    )
+    r = RewardKernel(FiniteKernel(t.X, t.Y, t.K; check = false), t.W)
     Z, N = _mass_and_value(r, ν, ρ, m, c)
     track = t.negative && !isempty(ev)
     if track
         budget = _joint_atol(atol, t.nfactors)
         Z <= budget &&
-            throw(IndeterminatePosteriorError(_hard(ev),
-                                              "the evidence mass $(Z) is within the tolerance budget $(budget) of zero"))
+            throw(
+            IndeterminatePosteriorError(
+                _hard(ev),
+                "the evidence mass $(Z) is within the tolerance budget $(budget) of zero"
+            )
+        )
     end
     trusted = _trusted_mass(Z) && !t.underflow && !_pairing_underflows(r, ν, ρ, m, c)
     trusted && return N / Z
     track &&
-        throw(IndeterminatePosteriorError(_hard(ev),
-                                          "the evidence mass $(Z) or a product forming it is below binary64's normal range, and the exact fallback does not accept tolerated negative entries"))
-    q = _interpret_tables(o, kernels, utilities, σ, ev, Rational{BigInt};
-                          max_states=max_states, atol=atol)
+        throw(
+        IndeterminatePosteriorError(
+            _hard(ev),
+            "the evidence mass $(Z) or a product forming it is below binary64's normal range, and the exact fallback does not accept tolerated negative entries"
+        )
+    )
+    q = _interpret_tables(
+        o, kernels, utilities, σ, ev, Rational{BigInt};
+        max_states = max_states, atol = atol
+    )
     return _exact_conditional(q.K, q.W, q.X, q.Y, ν, ρ, m, c, ev)
 end
 
-function conditional_value(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                           utilities::AbstractDict, σ::Strategy; prior=nothing,
-                           continuation=nothing, evidence=nothing,
-                           max_states::Integer=DEFAULT_MAX_STATES, atol::Real=DEFAULT_ATOL)
+function conditional_value(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; prior = nothing,
+        continuation = nothing, evidence = nothing,
+        max_states::Integer = DEFAULT_MAX_STATES, atol::Real = DEFAULT_ATOL
+    )
     validate(o)
     ev = _evidence(o, evidence)
     ν, ρ = _state_vectors(prior, _space(o, input_variables(o)), atol)
     m, c = _effect_vectors(continuation, _space(o, output_variables(o)), atol)
-    return _conditional_value(o, kernels, utilities, σ, ev, ν, ρ, m, c;
-                              max_states=max_states, atol=atol)
+    return _conditional_value(
+        o, kernels, utilities, σ, ev, ν, ρ, m, c;
+        max_states = max_states, atol = atol
+    )
 end
 
-function conditional_value(o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
-                           σ::Strategy=strategy(m); evidence=nothing, kw...)
+function conditional_value(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
+        σ::Strategy = strategy(m); evidence = nothing, kw...
+    )
     ks, us, ev = _model_tables(m, evidence)
-    return conditional_value(o, ks, us, σ; evidence=ev, kw...)
+    return conditional_value(o, ks, us, σ; evidence = ev, kw...)
 end
 
 # The joint space of the apex variables `vs`, in order.
@@ -673,16 +751,26 @@ _space(o::OpenInfluenceDiagram, vs) = FiniteSpace(FiniteAxis[axis(apex(o), v) fo
 # decisions then share one policy).
 function _require_unique_names(id::AbstractInfluenceDiagram)
     repeated(xs) = sort!(unique(x for x in xs if count(==(x), xs) > 1))
-    found = [(what, repeated(Symbol[subpart(id, p, attr) for p in parts(id, ob)]))
-             for (what, ob, attr) in (("decision", :Decision, :decision_name),
-                                      ("variable", :Variable, :variable_name),
-                                      ("utility", :Utility, :utility_name))]
+    found = [
+        (what, repeated(Symbol[subpart(id, p, attr) for p in parts(id, ob)]))
+            for (what, ob, attr) in (
+                ("decision", :Decision, :decision_name),
+                ("variable", :Variable, :variable_name),
+                ("utility", :Utility, :utility_name),
+            )
+    ]
     filter!(x -> !isempty(last(x)), found)
     isempty(found) ||
-        throw(ArgumentError("contextual_optimize: names must be unique for optimisation, but the diagram repeats the " *
-                            join(["$what names $(names_)" for (what, names_) in found],
-                                 ", the ") *
-                            " (as a diagram tensored with itself does); rename them, or value a fixed strategy with contextual_value"))
+        throw(
+        ArgumentError(
+            "contextual_optimize: names must be unique for optimisation, but the diagram repeats the " *
+                join(
+                ["$what names $(names_)" for (what, names_) in found],
+                ", the "
+            ) *
+                " (as a diagram tensored with itself does); rename them, or value a fixed strategy with contextual_value"
+        )
+    )
     return nothing
 end
 
@@ -692,11 +780,17 @@ end
 # repeats its name, as `DecisionContext` reads a repeated terminal variable on the
 # diagonal. An empty `vs` gives a 0-dimensional table: the one-entry continuation of a
 # component without outputs is a constant, which still counts.
-function _boundary_table(id::AbstractInfluenceDiagram, vs::AbstractVector{<:Integer},
-                         v::Vector{Float64})
-    return Symbol[variable_name(id, x) for x in vs] => reshape(v,
-                                                               Tuple(nstates(id, x)
-                                                                     for x in vs))
+function _boundary_table(
+        id::AbstractInfluenceDiagram, vs::AbstractVector{<:Integer},
+        v::Vector{Float64}
+    )
+    return Symbol[variable_name(id, x) for x in vs] => reshape(
+        v,
+        Tuple(
+            nstates(id, x)
+                for x in vs
+        )
+    )
 end
 
 """
@@ -782,12 +876,14 @@ decisions (a diagram tensored with itself, say) raise `ArgumentError` on both pa
 `interpret` and [`contextual_value`](@ref) still accept them. The model form reads
 `kernels(m)`, `bound_utilities(m)` and the model's evidence, joined with the keyword's.
 """
-function contextual_optimize(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                             utilities::AbstractDict; prior=nothing, continuation=nothing,
-                             evidence=nothing, max_policies::Integer=1_000_000,
-                             brute_force::Bool=false,
-                             max_states::Integer=DEFAULT_MAX_STATES,
-                             atol::Real=DEFAULT_ATOL)
+function contextual_optimize(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict; prior = nothing, continuation = nothing,
+        evidence = nothing, max_policies::Integer = 1_000_000,
+        brute_force::Bool = false,
+        max_states::Integer = DEFAULT_MAX_STATES,
+        atol::Real = DEFAULT_ATOL
+    )
     validate(o)
     id = apex(o)
     _require_unique_names(id)
@@ -803,8 +899,10 @@ function contextual_optimize(o::OpenInfluenceDiagram, kernels::AbstractDict,
     m !== nothing && all(x -> abs(x - 1) <= atol, m) && (m = nothing)
     if !isempty(ev) || ρ !== nothing || m !== nothing
         search = brute_force ? _conditional_search : _value_table_search
-        return search(o, kernels, utilities, ev, ν, ρ, m, c; max_policies=max_policies,
-                      max_states=max_states, atol=atol)
+        return search(
+            o, kernels, utilities, ev, ν, ρ, m, c; max_policies = max_policies,
+            max_states = max_states, atol = atol
+        )
     end
     μ = ν
     if brute_force
@@ -812,30 +910,39 @@ function contextual_optimize(o::OpenInfluenceDiagram, kernels::AbstractDict,
         total <= max_policies || throw(PolicySearchTooLargeError(total, max_policies))
         best, best_strategy = -Inf, Strategy()
         for σ in all_deterministic_strategies(id)
-            v = contextual_value(o, kernels, utilities, σ; prior=μ, continuation=c,
-                                 max_states=max_states, atol=atol)
+            v = contextual_value(
+                o, kernels, utilities, σ; prior = μ, continuation = c,
+                max_states = max_states, atol = atol
+            )
             v > best && ((best, best_strategy) = (v, σ))
         end
-        return DecisionSolution(best, best_strategy,
-                                (nstrategies=Int(total), method=:brute_force))
+        return DecisionSolution(
+            best, best_strategy,
+            (nstrategies = Int(total), method = :brute_force)
+        )
     end
-    m = _bound_model(o, kernels, utilities; atol=atol)
+    m = _bound_model(o, kernels, utilities; atol = atol)
     # Without inputs there are no exogenous variables, so no prior (the one-entry `μ` is
     # one within `atol`); a zero continuation adds nothing, so it is left out, and a closed
     # composite is solved exactly as `optimize` solves it.
     context = DecisionContext(;
-                              prior=isempty(in_ids) ? nothing :
-                                    _boundary_table(id, in_ids, μ),
-                              terminal=all(iszero, c) ? nothing :
-                                       _boundary_table(id, out_ids, c))
-    return optimize(m, ExhaustivePolicySearch(; max_policies=max_policies); context=context,
-                    max_states=max_states, atol=atol)
+        prior = isempty(in_ids) ? nothing :
+            _boundary_table(id, in_ids, μ),
+        terminal = all(iszero, c) ? nothing :
+            _boundary_table(id, out_ids, c)
+    )
+    return optimize(
+        m, ExhaustivePolicySearch(; max_policies = max_policies); context = context,
+        max_states = max_states, atol = atol
+    )
 end
 
-function contextual_optimize(o::OpenInfluenceDiagram, m::InfluenceDiagramModel;
-                             evidence=nothing, kw...)
+function contextual_optimize(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel;
+        evidence = nothing, kw...
+    )
     ks, us, ev = _model_tables(m, evidence)
-    return contextual_optimize(o, ks, us; evidence=ev, kw...)
+    return contextual_optimize(o, ks, us; evidence = ev, kw...)
 end
 
 # The value tables of the validated `o` under the checked evidence `ev`, between the checked
@@ -845,17 +952,19 @@ end
 # information and action variables (`keep`, each once) the evidence mass `Z` and the
 # evidence-weighted value `N` of every apex state. Also whether a product of nonzero operands
 # fell below `floatmin` (`underflow`) and whether a mechanism table has a negative entry.
-function _conditional_tables(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                             utilities::AbstractDict, ev::AbstractDict, ν, ρ, m, c;
-                             max_states::Integer, atol::Real)
+function _conditional_tables(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, ev::AbstractDict, ν, ρ, m, c;
+        max_states::Integer, atol::Real
+    )
     id = apex(o)
     in_ids, out_ids = input_variables(o), output_variables(o)
     ids = collect(parts(id, :Variable))
-    n = prod(BigInt[nstates(id, v) for v in ids]; init=big(1))
+    n = prod(BigInt[nstates(id, v) for v in ids]; init = big(1))
     n <= max_states || throw(ModelTooLargeError(Int(min(n, typemax(Int))), max_states))
-    pos = Dict{Int,Int}(v => i for (i, v) in enumerate(ids))
+    pos = Dict{Int, Int}(v => i for (i, v) in enumerate(ids))
     dims = Tuple(nstates(id, v) for v in ids)
-    factors = _factors(id, kernels, pos; atol=atol)
+    factors = _factors(id, kernels, pos; atol = atol)
     negative = any(f -> any(<(0), f.table), factors)
     for v in ids
         s = get(ev, variable_name(id, v), nothing)
@@ -864,8 +973,10 @@ function _conditional_tables(o::OpenInfluenceDiagram, kernels::AbstractDict,
     end
     us = _utility_factors(id, utilities, pos)
     keep = Int[]
-    for d in parts(id, :Decision), v in vcat(decision_information(id, d),
-                                             decision_variable(id, d))
+    for d in parts(id, :Decision), v in vcat(
+                decision_information(id, d),
+                decision_variable(id, d)
+            )
         v in keep || push!(keep, v)
     end
     Z = zeros(Float64, Tuple(nstates(id, v) for v in keep))
@@ -898,44 +1009,56 @@ function _conditional_tables(o::OpenInfluenceDiagram, kernels::AbstractDict,
         k = ntuple(j -> ci[pos[keep[j]]], length(keep))
         Z[k...] += mul(pν, my)
         N[k...] += (ρ === nothing ? 0.0 : mul(mul(p, ρ[x]), my)) +
-                   mul(pν, mul(u, my) + c[y])
+            mul(pν, mul(u, my) + c[y])
     end
-    return (Z=Z, N=N, keep=keep, underflow=underflow, negative=negative)
+    return (Z = Z, N = N, keep = keep, underflow = underflow, negative = negative)
 end
 
 # The conditional search by value tables (ADR 0021): each strategy, in the order of
 # `all_deterministic_strategies`, scored by the cells of `_conditional_tables` it selects.
-function _value_table_search(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                             utilities::AbstractDict, ev::AbstractDict, ν, ρ, m, c;
-                             max_policies::Integer, max_states::Integer, atol::Real)
+function _value_table_search(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, ev::AbstractDict, ν, ρ, m, c;
+        max_policies::Integer, max_states::Integer, atol::Real
+    )
     id = apex(o)
     total = n_deterministic_strategies(id)
     total <= max_policies || throw(PolicySearchTooLargeError(total, max_policies))
-    t = _conditional_tables(o, kernels, utilities, ev, ν, ρ, m, c; max_states=max_states,
-                            atol=atol)
+    t = _conditional_tables(
+        o, kernels, utilities, ev, ν, ρ, m, c; max_states = max_states,
+        atol = atol
+    )
     if t.underflow || (t.negative && !isempty(ev))
-        sol = _conditional_search(o, kernels, utilities, ev, ν, ρ, m, c;
-                                  max_policies=max_policies, max_states=max_states,
-                                  atol=atol)
-        return DecisionSolution(sol.expected_utility, sol.strategy,
-                                merge(sol.diagnostics, (exact_fallback=true,)))
+        sol = _conditional_search(
+            o, kernels, utilities, ev, ν, ρ, m, c;
+            max_policies = max_policies, max_states = max_states,
+            atol = atol
+        )
+        return DecisionSolution(
+            sol.expected_utility, sol.strategy,
+            merge(sol.diagnostics, (exact_fallback = true,))
+        )
     end
-    kpos = Dict{Int,Int}(v => i for (i, v) in enumerate(t.keep))
+    kpos = Dict{Int, Int}(v => i for (i, v) in enumerate(t.keep))
     decisions = collect(parts(id, :Decision))
     info_pos = [Int[kpos[v] for v in decision_information(id, d)] for d in decisions]
     act_pos = [kpos[decision_variable(id, d)] for d in decisions]
-    act_index = [Dict(l => i for (i, l) in enumerate(axis(id, decision_variable(id, d)).labels))
-                 for d in decisions]
+    act_index = [
+        Dict(l => i for (i, l) in enumerate(axis(id, decision_variable(id, d)).labels))
+            for d in decisions
+    ]
     best, best_strategy = -Inf, nothing
     for σ in all_deterministic_strategies(id)
-        tabs = [map(a -> act_index[i][a], policy_table(σ[decision_name(id, d)]))
-                for (i, d) in enumerate(decisions)]
+        tabs = [
+            map(a -> act_index[i][a], policy_table(σ[decision_name(id, d)]))
+                for (i, d) in enumerate(decisions)
+        ]
         Zs = Ns = 0.0
         for k in CartesianIndices(t.Z)
             ok = true
             for i in eachindex(decisions)
                 if tabs[i][ntuple(j -> k[info_pos[i][j]], length(info_pos[i]))...] !=
-                   k[act_pos[i]]
+                        k[act_pos[i]]
                     ok = false
                     break
                 end
@@ -947,36 +1070,44 @@ function _value_table_search(o::OpenInfluenceDiagram, kernels::AbstractDict,
         iszero(Zs) && continue
         v = _trusted_mass(Zs) ? Ns / Zs :
             try
-                _conditional_value(o, kernels, utilities, σ, ev, ν, ρ, m, c;
-                                   max_states=max_states, atol=atol)
-            catch e
+                _conditional_value(
+                    o, kernels, utilities, σ, ev, ν, ρ, m, c;
+                    max_states = max_states, atol = atol
+                )
+        catch e
                 e isa ImpossibleEvidenceError || rethrow()
                 continue
-            end
+        end
         if best_strategy === nothing || v > best
             best, best_strategy = v, σ
         end
     end
     best_strategy === nothing && throw(ImpossibleEvidenceError(_hard(ev)))
-    return DecisionSolution(best, best_strategy,
-                            (nstrategies=Int(total), method=:conditional_value_table))
+    return DecisionSolution(
+        best, best_strategy,
+        (nstrategies = Int(total), method = :conditional_value_table)
+    )
 end
 
 # The strategy of the validated `o` with the best conditional value between the checked
 # state `(ν, ρ)` and effect `(m, c)`, under the checked evidence `ev`: each strategy in the
 # order of `all_deterministic_strategies`, the first maximum, strategies of exactly zero
 # evidence mass skipped (ADR 0021).
-function _conditional_search(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                             utilities::AbstractDict, ev::AbstractDict, ν, ρ, m, c;
-                             max_policies::Integer, max_states::Integer, atol::Real)
+function _conditional_search(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, ev::AbstractDict, ν, ρ, m, c;
+        max_policies::Integer, max_states::Integer, atol::Real
+    )
     id = apex(o)
     total = n_deterministic_strategies(id)
     total <= max_policies || throw(PolicySearchTooLargeError(total, max_policies))
     best, best_strategy = -Inf, nothing
     for σ in all_deterministic_strategies(id)
         v = try
-            _conditional_value(o, kernels, utilities, σ, ev, ν, ρ, m, c;
-                               max_states=max_states, atol=atol)
+            _conditional_value(
+                o, kernels, utilities, σ, ev, ν, ρ, m, c;
+                max_states = max_states, atol = atol
+            )
         catch e
             e isa ImpossibleEvidenceError || rethrow()
             continue
@@ -986,6 +1117,8 @@ function _conditional_search(o::OpenInfluenceDiagram, kernels::AbstractDict,
         end
     end
     best_strategy === nothing && throw(ImpossibleEvidenceError(_hard(ev)))
-    return DecisionSolution(best, best_strategy,
-                            (nstrategies=Int(total), method=:conditional))
+    return DecisionSolution(
+        best, best_strategy,
+        (nstrategies = Int(total), method = :conditional)
+    )
 end

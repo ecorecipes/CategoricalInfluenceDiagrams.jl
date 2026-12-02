@@ -10,13 +10,17 @@ const _REWARD_CERTIFICATE_FORMAT = "OpenInfluence.RewardCertificate/v1"
 const _NUMERIC_MODES = (:binary64_exact, :rational_exact)
 
 function _reward_error(code::Symbol, path, message)
-    return throw(RewardCertificateError(code, String(path),
-                                        String(message)))
+    return throw(
+        RewardCertificateError(
+            code, String(path),
+            String(message)
+        )
+    )
 end
 
 # The IEEE binary64 bit word of `x`: 16 lowercase hexadecimal digits, exactly as
 # InfluenceDiagrams' `_dve_float_bits` writes a certificate cell.
-_binary64_word(x::Float64) = string(reinterpret(UInt64, x); base=16, pad=16)
+_binary64_word(x::Float64) = string(reinterpret(UInt64, x); base = 16, pad = 16)
 
 # The cells of a table with axis lengths `dims` in the certificate's order: lexicographic,
 # the last axis fastest. Each coordinate is a 1-based tuple; no axes give one cell, `()`.
@@ -28,15 +32,19 @@ end
 # References, with the tags of CategoricalBayesianNetworks' `OpenNet.RawCertificate/v1`
 # (`_certificate_ref` there). `what` names the part for the message.
 function _reward_ref(ref, path::AbstractString, what::AbstractString)
-    ref isa NoRef && return (tag="noRef",)
-    ref isa NamedRef && return (tag="named", id=ref.id)
-    ref isa PointMassRef && return (tag="pointMass", state=String(ref.state))
-    ref isa PolicyRef && return (tag="policy", decision=String(ref.decision))
+    ref isa NoRef && return (tag = "noRef",)
+    ref isa NamedRef && return (tag = "named", id = ref.id)
+    ref isa PointMassRef && return (tag = "pointMass", state = String(ref.state))
+    ref isa PolicyRef && return (tag = "policy", decision = String(ref.decision))
     ref isa KernelRef &&
-        _reward_error(:unsupported_reference, path,
-                      "$what has a reference of type $(typeof(ref)), for which $_REWARD_CERTIFICATE_FORMAT has no tag")
-    return _reward_error(:unset_reference, path,
-                         "$what has no reference value; $_REWARD_CERTIFICATE_FORMAT records every reference (NoRef() records none)")
+        _reward_error(
+        :unsupported_reference, path,
+        "$what has a reference of type $(typeof(ref)), for which $_REWARD_CERTIFICATE_FORMAT has no tag"
+    )
+    return _reward_error(
+        :unset_reference, path,
+        "$what has no reference value; $_REWARD_CERTIFICATE_FORMAT records every reference (NoRef() records none)"
+    )
 end
 
 # The 0-based rank of every variable part: its position in a topological order of the
@@ -52,11 +60,13 @@ function _reward_ranks(id::AbstractInfluenceDiagram)
         arc!(subpart(id, i, :input_variable), target(id, subpart(id, i, :input_mechanism)))
     end
     for i in parts(id, :InformationInput)
-        arc!(subpart(id, i, :information_variable),
-             decision_variable(id, subpart(id, i, :information_decision)))
+        arc!(
+            subpart(id, i, :information_variable),
+            decision_variable(id, subpart(id, i, :information_decision))
+        )
     end
-    ready = sort!(findall(iszero, indegree); rev=true)
-    rank = Dict{Int,Int}()
+    ready = sort!(findall(iszero, indegree); rev = true)
+    rank = Dict{Int, Int}()
     while !isempty(ready)
         v = pop!(ready)
         rank[v] = length(rank)
@@ -64,7 +74,7 @@ function _reward_ranks(id::AbstractInfluenceDiagram)
             indegree[t] -= 1
             if indegree[t] == 0
                 push!(ready, t)
-                sort!(ready; rev=true)
+                sort!(ready; rev = true)
             end
         end
     end
@@ -75,31 +85,59 @@ end
 
 # Boundary rows, as CategoricalBayesianNetworks' `_certificate_boundary`: one per foot
 # variable, in foot order, with the apex variable it maps to and the foot's own attributes.
-function _reward_boundary(foot::AbstractVariableSpace, mapping::AbstractVector{<:Integer},
-                          dense::AbstractDict{Int,Int}, side::AbstractString)
-    return [(varId=dense[mapping[i]],
-             attrs=(name=String(variable_name(foot, v)),
-                    spaceRef=_reward_ref(subpart(foot, v, :space_ref),
-                                         "network.$side[$(i - 1)].attrs.spaceRef",
-                                         "$side foot variable $(variable_name(foot, v))"),
-                    states=String.(states(foot, v))))
-            for (i, v) in enumerate(parts(foot, :Variable))]
+function _reward_boundary(
+        foot::AbstractVariableSpace, mapping::AbstractVector{<:Integer},
+        dense::AbstractDict{Int, Int}, side::AbstractString
+    )
+    return [
+        (
+            varId = dense[mapping[i]],
+            attrs = (
+                name = String(variable_name(foot, v)),
+                spaceRef = _reward_ref(
+                    subpart(foot, v, :space_ref),
+                    "network.$side[$(i - 1)].attrs.spaceRef",
+                    "$side foot variable $(variable_name(foot, v))"
+                ),
+                states = String.(states(foot, v)),
+            ),
+        )
+            for (i, v) in enumerate(parts(foot, :Variable))
+    ]
+end
+
+function _state_name(id::AbstractInfluenceDiagram, s::Integer)
+    sid = Int(s)
+    name = subpart(id, sid, :state_name)
+    (name === nothing || name isa ACSets.AttrVar) &&
+        throw(MissingAttributeError(:State, sid, :state_name))
+    return name
 end
 
 # The `network` object: the body of `OpenNet.RawCertificate/v1`, chance mechanisms first
 # (in `Mechanism` part order), then decisions (in `Decision` part order) as mechanism
 # records with a policy reference and their information inputs as input rows.
-function _reward_network(o::OpenInfluenceDiagram, dense::AbstractDict{Int,Int})
+function _reward_network(o::OpenInfluenceDiagram, dense::AbstractDict{Int, Int})
     id = apex(o)
     rank = _reward_ranks(id)
-    variable_data = [(name=String(variable_name(id, v)),
-                      spaceRef=_reward_ref(subpart(id, v, :space_ref),
-                                           "network.variableData[$(dense[v])].spaceRef",
-                                           "variable $(variable_name(id, v)) (part $v)"),
-                      stateRows=[(name=String(subpart(id, s, :state_name)),
-                                  position=subpart(id, s, :state_position))
-                                 for s in incident(id, v, :state_variable)],
-                      rank=rank[v]) for v in parts(id, :Variable)]
+    variable_data = [
+        (
+            name = String(variable_name(id, v)),
+            spaceRef = _reward_ref(
+                subpart(id, v, :space_ref),
+                "network.variableData[$(dense[v])].spaceRef",
+                "variable $(variable_name(id, v)) (part $v)"
+            ),
+            stateRows = [
+                (
+                    name = String(_state_name(id, s)),
+                    position = subpart(id, s, :state_position),
+                )
+                    for s in incident(id, v, :state_variable)
+            ],
+            rank = rank[v],
+        ) for v in parts(id, :Variable)
+    ]
     records = Any[]
     for m in parts(id, :Mechanism)
         g = length(records)
@@ -107,38 +145,62 @@ function _reward_network(o::OpenInfluenceDiagram, dense::AbstractDict{Int,Int})
         what = "mechanism $(mechanism_name(id, m)) (part $m)"
         ref = _reward_ref(subpart(id, m, :kernel_ref), path, what)
         ref.tag == "policy" &&
-            _reward_error(:policy_reference_on_chance, path,
-                          "$what is a chance mechanism with the policy reference PolicyRef(:$(ref.decision)); $_REWARD_CERTIFICATE_FORMAT reserves policy references for decisions")
-        push!(records,
-              (name=String(mechanism_name(id, m)), kernelRef=ref,
-               target=dense[target(id, m)],
-               inputRows=[(varId=dense[subpart(id, i, :input_variable)],
-                           position=subpart(id, i, :input_position))
-                          for i in incident(id, m, :input_mechanism)]))
+            _reward_error(
+            :policy_reference_on_chance, path,
+            "$what is a chance mechanism with the policy reference PolicyRef(:$(ref.decision)); $_REWARD_CERTIFICATE_FORMAT reserves policy references for decisions"
+        )
+        push!(
+            records,
+            (
+                name = String(mechanism_name(id, m)), kernelRef = ref,
+                target = dense[target(id, m)],
+                inputRows = [
+                    (
+                        varId = dense[subpart(id, i, :input_variable)],
+                        position = subpart(id, i, :input_position),
+                    )
+                        for i in incident(id, m, :input_mechanism)
+                ],
+            )
+        )
     end
     for d in parts(id, :Decision)
         name = String(decision_name(id, d))
-        push!(records,
-              (name=name, kernelRef=(tag="policy", decision=name),
-               target=dense[decision_variable(id, d)],
-               inputRows=[(varId=dense[subpart(id, i, :information_variable)],
-                           position=subpart(id, i, :information_position))
-                          for i in incident(id, d, :information_decision)]))
+        push!(
+            records,
+            (
+                name = name, kernelRef = (tag = "policy", decision = name),
+                target = dense[decision_variable(id, d)],
+                inputRows = [
+                    (
+                        varId = dense[subpart(id, i, :information_variable)],
+                        position = subpart(id, i, :information_position),
+                    )
+                        for i in incident(id, d, :information_decision)
+                ],
+            )
+        )
     end
-    return (variableCount=length(variable_data), variableData=variable_data,
-            mechanisms=records,
-            inputs=_reward_boundary(input_space(o), input_variables(o), dense, "inputs"),
-            outputs=_reward_boundary(output_space(o), output_variables(o), dense,
-                                     "outputs"))
+    return (
+        variableCount = length(variable_data), variableData = variable_data,
+        mechanisms = records,
+        inputs = _reward_boundary(input_space(o), input_variables(o), dense, "inputs"),
+        outputs = _reward_boundary(
+            output_space(o), output_variables(o), dense,
+            "outputs"
+        ),
+    )
 end
 
 # The first decision part of each distinct decision name, in order of first appearance
 # among the decision generators. Equally named decisions share one policy, so they must
 # agree in information axis lengths and action state count.
 function _reward_decisions(id::AbstractInfluenceDiagram, ndecisions_before::Integer)
-    shape(x) = (Int[nstates(id, v) for v in decision_information(id, x)],
-                nstates(id, decision_variable(id, x)))
-    firsts = Pair{Symbol,Int}[]
+    shape(x) = (
+        Int[nstates(id, v) for v in decision_information(id, x)],
+        nstates(id, decision_variable(id, x)),
+    )
+    firsts = Pair{Symbol, Int}[]
     for (j, d) in enumerate(parts(id, :Decision))
         name = decision_name(id, d)
         k = findfirst(p -> first(p) == name, firsts)
@@ -148,9 +210,11 @@ function _reward_decisions(id::AbstractInfluenceDiagram, ndecisions_before::Inte
         end
         d0 = last(firsts[k])
         shape(d) == shape(d0) ||
-            _reward_error(:inconsistent_decision,
-                          "network.mechanisms[$(ndecisions_before + j - 1)]",
-                          "decisions :$name (parts $d0 and $d) share one policy but differ in shape: information axis lengths $(shape(d0)[1]) and $(shape(d)[1]), action state counts $(shape(d0)[2]) and $(shape(d)[2])")
+            _reward_error(
+            :inconsistent_decision,
+            "network.mechanisms[$(ndecisions_before + j - 1)]",
+            "decisions :$name (parts $d0 and $d) share one policy but differ in shape: information axis lengths $(shape(d0)[1]) and $(shape(d)[1]), action state counts $(shape(d0)[2]) and $(shape(d)[2])"
+        )
     end
     return firsts
 end
@@ -158,7 +222,7 @@ end
 # Every cell the certificate would hold, counted from the structure alone.
 function _reward_budget(o::OpenInfluenceDiagram, firsts, max_entries::Integer)
     id = apex(o)
-    card(vs) = prod(BigInt[nstates(id, v) for v in vs]; init=big(1))
+    card(vs) = prod(BigInt[nstates(id, v) for v in vs]; init = big(1))
     total = big(0)
     for m in parts(id, :Mechanism)
         total += card(vcat(inputs(id, m), target(id, m)))
@@ -171,8 +235,10 @@ function _reward_budget(o::OpenInfluenceDiagram, firsts, max_entries::Integer)
     end
     total += 2 * card(input_variables(o)) * card(output_variables(o))
     total <= max_entries ||
-        _reward_error(:too_many_entries, "",
-                      "the certificate needs $total cells (chance tables, utilities, strategy, K and W) and max_entries is $max_entries")
+        _reward_error(
+        :too_many_entries, "",
+        "the certificate needs $total cells (chance tables, utilities, strategy, K and W) and max_entries is $max_entries"
+    )
     return nothing
 end
 
@@ -188,10 +254,10 @@ function _reward_companions(numeric_mode::Symbol, exact_tables)
     exact_tables isa AbstractDict ||
         throw(ArgumentError("export_reward_certificate: numeric_mode = :rational_exact requires exact_tables, a dictionary of exact companions for every chance and utility cell; rationals are never inferred from Float64 cells"))
     integer(x) = x isa Integer && !(x isa Bool)
-    out = Dict{Tuple{Symbol,Int,Tuple{Vararg{Int}}},Rational{BigInt}}()
+    out = Dict{Tuple{Symbol, Int, Tuple{Vararg{Int}}}, Rational{BigInt}}()
     for (key, value) in exact_tables
         key isa Tuple && length(key) == 3 && key[1] in (:chance, :utility) &&
-        integer(key[2]) && key[3] isa Tuple && all(integer, key[3]) ||
+            integer(key[2]) && key[3] isa Tuple && all(integer, key[3]) ||
             throw(ArgumentError("export_reward_certificate: exact_tables key $(repr(key)) is not (:chance, mechanism part id, coordinates) or (:utility, utility part id, coordinates), with zero-based integer coordinates"))
         q = if integer(value)
             Rational{BigInt}(BigInt(value))
@@ -213,32 +279,46 @@ end
 function _reward_cell(x::Real, key, path::AbstractString, companions, used)
     y = Float64(x)
     isfinite(x) && isfinite(y) ||
-        _reward_error(:non_finite, path,
-                      "the cell is $x, and $_REWARD_CERTIFICATE_FORMAT records finite binary64 words only")
+        _reward_error(
+        :non_finite, path,
+        "the cell is $x, and $_REWARD_CERTIFICATE_FORMAT records finite binary64 words only"
+    )
     word = _binary64_word(y)
-    companions === nothing && return (f64=word,)
+    companions === nothing && return (f64 = word,)
     q = get(companions, key, nothing)
     q === nothing &&
-        _reward_error(:missing_companion, path,
-                      "exact_tables has no companion for $(repr(key)), the cell $y")
+        _reward_error(
+        :missing_companion, path,
+        "exact_tables has no companion for $(repr(key)), the cell $y"
+    )
     push!(used, key)
     _nearest_binary64(q) == y ||
-        _reward_error(:companion_rounding, path,
-                      "the companion $(numerator(q))//$(denominator(q)) for $(repr(key)) rounds to $(_nearest_binary64(q)), not to the cell $y")
-    return (q=(num=string(numerator(q)), den=string(denominator(q))), f64=word)
+        _reward_error(
+        :companion_rounding, path,
+        "the companion $(numerator(q))//$(denominator(q)) for $(repr(key)) rounds to $(_nearest_binary64(q)), not to the cell $y"
+    )
+    return (q = (num = string(numerator(q)), den = string(denominator(q))), f64 = word)
 end
 
 # The cells of `table`, whose Julia axes are `perm(coordinate)` of the certificate axes.
-function _reward_cells(table, dims::Tuple, index, tag::Symbol, part::Integer,
-                       path::AbstractString, companions, used)
-    return [_reward_cell(table[index(c)...], (tag, Int(part), Tuple(c .- 1)),
-                         "$path[$(j - 1)]", companions, used)
-            for (j, c) in enumerate(_cell_order(dims))]
+function _reward_cells(
+        table, dims::Tuple, index, tag::Symbol, part::Integer,
+        path::AbstractString, companions, used
+    )
+    return [
+        _reward_cell(
+            table[index(c)...], (tag, Int(part), Tuple(c .- 1)),
+            "$path[$(j - 1)]", companions, used
+        )
+            for (j, c) in enumerate(_cell_order(dims))
+    ]
 end
 
 # The utility tables, one record per `Utility` part.
-function _reward_utilities(id::AbstractInfluenceDiagram, utilities::AbstractDict,
-                           dense::AbstractDict{Int,Int}, companions, used)
+function _reward_utilities(
+        id::AbstractInfluenceDiagram, utilities::AbstractDict,
+        dense::AbstractDict{Int, Int}, companions, used
+    )
     out = Any[]
     for (k, u) in enumerate(parts(id, :Utility))
         name = utility_name(id, u)
@@ -250,13 +330,23 @@ function _reward_utilities(id::AbstractInfluenceDiagram, utilities::AbstractDict
         sc = utility_scope(id, u)
         table = utility_table(util, FiniteAxis[axis(id, v) for v in sc])
         dims = Tuple(nstates(id, v) for v in sc)
-        cells = _reward_cells(table, dims, identity, :utility, u,
-                              "utilities[$(k - 1)].cells", companions, used)
-        push!(out,
-              (name=String(name),
-               scopeRows=[(varId=dense[subpart(id, i, :utility_variable)],
-                           position=subpart(id, i, :utility_position))
-                          for i in incident(id, u, :utility_node)], cells=cells))
+        cells = _reward_cells(
+            table, dims, identity, :utility, u,
+            "utilities[$(k - 1)].cells", companions, used
+        )
+        push!(
+            out,
+            (
+                name = String(name),
+                scopeRows = [
+                    (
+                        varId = dense[subpart(id, i, :utility_variable)],
+                        position = subpart(id, i, :utility_position),
+                    )
+                        for i in incident(id, u, :utility_node)
+                ], cells = cells,
+            )
+        )
     end
     return out
 end
@@ -264,8 +354,10 @@ end
 # The chance tables, one record per chance mechanism: axes the parents in input-position
 # order, then the child. A `FiniteKernel`'s table is outputs first, so the cell at
 # `(parents..., child)` is `table[child, parents...]`.
-function _reward_chance_tables(id::AbstractInfluenceDiagram, kernels::AbstractDict,
-                               companions, used)
+function _reward_chance_tables(
+        id::AbstractInfluenceDiagram, kernels::AbstractDict,
+        companions, used
+    )
     out = Any[]
     for (k, m) in enumerate(parts(id, :Mechanism))
         g = k - 1
@@ -274,9 +366,11 @@ function _reward_chance_tables(id::AbstractInfluenceDiagram, kernels::AbstractDi
             throw(MissingKernelError(variable_name(id, target(id, m)), kernel_ref(id, m)))
         axes_ = vcat(inputs(id, m), target(id, m))
         dims = Tuple(nstates(id, v) for v in axes_)
-        cells = _reward_cells(kern.table, dims, c -> (c[end], c[1:(end - 1)]...), :chance,
-                              m, "chance_tables[$g].cells", companions, used)
-        push!(out, (mechanism=g, cells=cells))
+        cells = _reward_cells(
+            kern.table, dims, c -> (c[end], c[1:(end - 1)]...), :chance,
+            m, "chance_tables[$g].cells", companions, used
+        )
+        push!(out, (mechanism = g, cells = cells))
     end
     return out
 end
@@ -288,13 +382,17 @@ function _reward_strategy(id::AbstractInfluenceDiagram, σ::Strategy, firsts)
     for (name, d) in firsts
         info = decision_information(id, d)
         a = decision_variable(id, d)
-        k = policy_kernel(σ[name], FiniteSpace(FiniteAxis[axis(id, v) for v in info]),
-                          FiniteSpace(axis(id, a)))
+        k = policy_kernel(
+            σ[name], FiniteSpace(FiniteAxis[axis(id, v) for v in info]),
+            FiniteSpace(axis(id, a))
+        )
         positions = [subpart(id, s, :state_position) for s in state_ids(id, a)]
         dims = Tuple(nstates(id, v) for v in info)
-        actions = [positions[findfirst(i -> k.table[i, c...] == 1, eachindex(positions))]
-                   for c in _cell_order(dims)]
-        push!(out, (decision=String(name), actions=actions))
+        actions = [
+            positions[findfirst(i -> k.table[i, c...] == 1, eachindex(positions))]
+                for c in _cell_order(dims)
+        ]
+        push!(out, (decision = String(name), actions = actions))
     end
     return out
 end
@@ -306,10 +404,14 @@ function _reward_result(r::RewardKernel, nin::Integer)
     nout = ndims(T) - nin
     dims = (size(T)[(nout + 1):end]..., size(T)[1:nout]...)
     index(c) = (c[(nin + 1):end]..., c[1:nin]...)
-    cells(table, key) = [_reward_cell(table[index(c)...], nothing, "result.$key[$(j - 1)]",
-                                      nothing, nothing)
-                         for (j, c) in enumerate(_cell_order(dims))]
-    return (arithmetic="binary64", K=cells(T, "K"), W=cells(W, "W"))
+    cells(table, key) = [
+        _reward_cell(
+            table[index(c)...], nothing, "result.$key[$(j - 1)]",
+            nothing, nothing
+        )
+            for (j, c) in enumerate(_cell_order(dims))
+    ]
+    return (arithmetic = "binary64", K = cells(T, "K"), W = cells(W, "W"))
 end
 
 """
@@ -383,10 +485,12 @@ The certificate records the diagram as Julia holds it, not the operations that b
 JSON parsing, this exporter, Catlab's colimits and Julia's `Float64` arithmetic are
 trusted (ADR 0019). See the manual page "Reward certificates".
 """
-function export_reward_certificate(o::OpenInfluenceDiagram, kernels::AbstractDict,
-                                   utilities::AbstractDict, σ::Strategy;
-                                   numeric_mode=:binary64_exact, exact_tables=nothing,
-                                   description="", max_entries=1_000_000)
+function export_reward_certificate(
+        o::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy;
+        numeric_mode = :binary64_exact, exact_tables = nothing,
+        description = "", max_entries = 1_000_000
+    )
     numeric_mode isa Symbol && numeric_mode in _NUMERIC_MODES ||
         throw(ArgumentError("export_reward_certificate: numeric_mode must be :binary64_exact or :rational_exact, not $(repr(numeric_mode))"))
     description isa AbstractString ||
@@ -396,11 +500,11 @@ function export_reward_certificate(o::OpenInfluenceDiagram, kernels::AbstractDic
     companions = _reward_companions(numeric_mode, exact_tables)
     validate(o)
     id = apex(o)
-    dense = Dict{Int,Int}(v => i - 1 for (i, v) in enumerate(parts(id, :Variable)))
+    dense = Dict{Int, Int}(v => i - 1 for (i, v) in enumerate(parts(id, :Variable)))
     network = _reward_network(o, dense)
     firsts = _reward_decisions(id, nparts(id, :Mechanism))
     _reward_budget(o, firsts, max_entries)
-    used = Set{Tuple{Symbol,Int,Tuple{Vararg{Int}}}}()
+    used = Set{Tuple{Symbol, Int, Tuple{Vararg{Int}}}}()
     utility_records = _reward_utilities(id, utilities, dense, companions, used)
     # The format records deterministic policies; a behavioural one (ADR 0022) is refused.
     for d in unique(decision_names(apex(o)))
@@ -412,29 +516,39 @@ function export_reward_certificate(o::OpenInfluenceDiagram, kernels::AbstractDic
     if companions !== nothing
         extra = sort!(collect(setdiff(keys(companions), used)))
         isempty(extra) ||
-            _reward_error(:extra_companion, "exact_tables",
-                          "exact_tables has $(length(extra)) companion(s) that match no chance or utility cell, the first $(repr(first(extra)))")
+            _reward_error(
+            :extra_companion, "exact_tables",
+            "exact_tables has $(length(extra)) companion(s) that match no chance or utility cell, the first $(repr(first(extra)))"
+        )
     end
-    return OrderedDict{String,Any}("format" => _REWARD_CERTIFICATE_FORMAT,
-                                   "numeric_mode" => String(numeric_mode),
-                                   "metadata" =>
-                                       (producer="CategoricalInfluenceDiagrams.jl",
-                                        producer_version=string(pkgversion(@__MODULE__)),
-                                        julia_version=string(VERSION),
-                                        description=String(description)),
-                                   "network" => network,
-                                   "observability" =>
-                                       (inputs=String.(input_observability(o)),
-                                        outputs=String.(output_observability(o))),
-                                   "chance_tables" => chance_tables,
-                                   "utilities" => utility_records,
-                                   "strategy" => _reward_strategy(id, σ, firsts),
-                                   "result" =>
-                                       _reward_result(r, length(input_variables(o))))
+    return OrderedDict{String, Any}(
+        "format" => _REWARD_CERTIFICATE_FORMAT,
+        "numeric_mode" => String(numeric_mode),
+        "metadata" =>
+            (
+            producer = "CategoricalInfluenceDiagrams.jl",
+            producer_version = string(pkgversion(@__MODULE__)),
+            julia_version = string(VERSION),
+            description = String(description),
+        ),
+        "network" => network,
+        "observability" =>
+            (
+            inputs = String.(input_observability(o)),
+            outputs = String.(output_observability(o)),
+        ),
+        "chance_tables" => chance_tables,
+        "utilities" => utility_records,
+        "strategy" => _reward_strategy(id, σ, firsts),
+        "result" =>
+            _reward_result(r, length(input_variables(o)))
+    )
 end
 
-function export_reward_certificate(o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
-                                   σ::Strategy=strategy(m); kw...)
+function export_reward_certificate(
+        o::OpenInfluenceDiagram, m::InfluenceDiagramModel,
+        σ::Strategy = strategy(m); kw...
+    )
     isempty(evidence(m)) ||
         throw(ArgumentError("export_reward_certificate: the model has evidence on $(sort!(collect(keys(evidence(m))))); evidence composition is outside ADR 0018's first release"))
     return export_reward_certificate(o, kernels(m), bound_utilities(m), σ; kw...)
@@ -448,9 +562,9 @@ const _TENSOR_CERTIFICATE_FORMAT = "OpenInfluence.TensorCertificate/v1"
 
 # The companions argument of an operation certificate, checked.
 function _operation_tables(f, exact_tables)
-    exact_tables === nothing && return (left=nothing, right=nothing, composite=nothing)
+    exact_tables === nothing && return (left = nothing, right = nothing, composite = nothing)
     exact_tables isa NamedTuple &&
-    sort!(collect(keys(exact_tables))) == [:composite, :left, :right] ||
+        sort!(collect(keys(exact_tables))) == [:composite, :left, :right] ||
         throw(ArgumentError("$f: exact_tables must be a named tuple (left = ..., right = ..., composite = ...) of companions"))
     return exact_tables
 end
@@ -480,32 +594,42 @@ keyed by its own diagram's part ids, as `export_reward_certificate` wants them; 
 raises `ArgumentError`. The errors of `compose` and of `export_reward_certificate` pass
 through.
 """
-function export_composition_certificate(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram,
-                                        kernels::AbstractDict, utilities::AbstractDict,
-                                        σ::Strategy; numeric_mode=:binary64_exact,
-                                        exact_tables=nothing, no_forgetting::Bool=true,
-                                        description="", max_entries=1_000_000)
+function export_composition_certificate(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram,
+        kernels::AbstractDict, utilities::AbstractDict,
+        σ::Strategy; numeric_mode = :binary64_exact,
+        exact_tables = nothing, no_forgetting::Bool = true,
+        description = "", max_entries = 1_000_000
+    )
     tables = _operation_tables("export_composition_certificate", exact_tables)
     description isa AbstractString ||
         throw(ArgumentError("export_composition_certificate: description must be a string, not a $(typeof(description))"))
-    C = compose(A, B; no_forgetting=no_forgetting)
-    return _operation_certificate(_COMPOSITION_CERTIFICATE_FORMAT, A, B, C, kernels, utilities,
-                                  σ, tables, numeric_mode, description, max_entries)
+    C = compose(A, B; no_forgetting = no_forgetting)
+    return _operation_certificate(
+        _COMPOSITION_CERTIFICATE_FORMAT, A, B, C, kernels, utilities,
+        σ, tables, numeric_mode, description, max_entries
+    )
 end
 
 # The three reward certificates of an operation's parts and result, under `format`.
-function _operation_certificate(format, A, B, C, kernels, utilities, σ, tables, numeric_mode,
-                                description, max_entries)
+function _operation_certificate(
+        format, A, B, C, kernels, utilities, σ, tables, numeric_mode,
+        description, max_entries
+    )
     function part(o, t, name)
         text = isempty(description) ? name : "$(description) ($(name))"
-        return export_reward_certificate(o, kernels, utilities, σ; numeric_mode=numeric_mode,
-                                         exact_tables=t, description=text,
-                                         max_entries=max_entries)
+        return export_reward_certificate(
+            o, kernels, utilities, σ; numeric_mode = numeric_mode,
+            exact_tables = t, description = text,
+            max_entries = max_entries
+        )
     end
-    return OrderedDict{String,Any}("format" => format,
-                                   "left" => part(A, tables.left, "left"),
-                                   "right" => part(B, tables.right, "right"),
-                                   "composite" => part(C, tables.composite, "composite"))
+    return OrderedDict{String, Any}(
+        "format" => format,
+        "left" => part(A, tables.left, "left"),
+        "right" => part(B, tables.right, "right"),
+        "composite" => part(C, tables.composite, "composite")
+    )
 end
 
 """
@@ -525,17 +649,21 @@ of the composite is within the tolerance of the product of the parts' cells (`K_
 decoded composite's exact semantics and the tensor of the decoded parts'. The arguments and
 errors are those of `export_composition_certificate`, with `otimes`'s errors passing through.
 """
-function export_tensor_certificate(A::OpenInfluenceDiagram, B::OpenInfluenceDiagram,
-                                   kernels::AbstractDict, utilities::AbstractDict,
-                                   σ::Strategy; numeric_mode=:binary64_exact,
-                                   exact_tables=nothing, no_forgetting::Bool=true,
-                                   description="", max_entries=1_000_000)
+function export_tensor_certificate(
+        A::OpenInfluenceDiagram, B::OpenInfluenceDiagram,
+        kernels::AbstractDict, utilities::AbstractDict,
+        σ::Strategy; numeric_mode = :binary64_exact,
+        exact_tables = nothing, no_forgetting::Bool = true,
+        description = "", max_entries = 1_000_000
+    )
     tables = _operation_tables("export_tensor_certificate", exact_tables)
     description isa AbstractString ||
         throw(ArgumentError("export_tensor_certificate: description must be a string, not a $(typeof(description))"))
-    C = otimes(A, B; no_forgetting=no_forgetting)
-    return _operation_certificate(_TENSOR_CERTIFICATE_FORMAT, A, B, C, kernels, utilities, σ,
-                                  tables, numeric_mode, description, max_entries)
+    C = otimes(A, B; no_forgetting = no_forgetting)
+    return _operation_certificate(
+        _TENSOR_CERTIFICATE_FORMAT, A, B, C, kernels, utilities, σ,
+        tables, numeric_mode, description, max_entries
+    )
 end
 
 
@@ -577,35 +705,41 @@ ids; anything else raises `ArgumentError`, as does an unknown `op` or `along` gi
 operation but `:glue`. The errors of the operation and of `export_reward_certificate` pass
 through.
 """
-function export_colimit_certificate(op::Symbol, A::OpenInfluenceDiagram,
-                                    B::OpenInfluenceDiagram, kernels::AbstractDict,
-                                    utilities::AbstractDict, σ::Strategy; along=nothing,
-                                    no_forgetting::Bool=true, kw...)
+function export_colimit_certificate(
+        op::Symbol, A::OpenInfluenceDiagram,
+        B::OpenInfluenceDiagram, kernels::AbstractDict,
+        utilities::AbstractDict, σ::Strategy; along = nothing,
+        no_forgetting::Bool = true, kw...
+    )
     op === :glue || along === nothing ||
         throw(ArgumentError("export_colimit_certificate: along is for :glue only, not :$op"))
     if op === :compose
-        C, cocone = _compose_cocone(A, B; no_forgetting=no_forgetting)
+        C, cocone = _compose_cocone(A, B; no_forgetting = no_forgetting)
         pieces = [A, B]
     elseif op === :otimes
-        C, cocone = _otimes_cocone(A, B; no_forgetting=no_forgetting)
+        C, cocone = _otimes_cocone(A, B; no_forgetting = no_forgetting)
         pieces = [A, B]
     elseif op === :glue
         along === nothing &&
             throw(ArgumentError("export_colimit_certificate: :glue needs along"))
-        C, cocone, pieces = _glue_cocone(A, B; along=along, no_forgetting=no_forgetting)
+        C, cocone, pieces = _glue_cocone(A, B; along = along, no_forgetting = no_forgetting)
     else
         throw(ArgumentError("export_colimit_certificate: op must be :compose, :otimes or :glue, not :$op"))
     end
     return _colimit_certificate(String(op), pieces, C, cocone, kernels, utilities, σ; kw...)
 end
 
-function export_colimit_certificate(uwd::UndirectedWiringDiagram,
-                                    diagrams::AbstractVector{<:OpenInfluenceDiagram},
-                                    kernels::AbstractDict, utilities::AbstractDict,
-                                    σ::Strategy; no_forgetting::Bool=true, kw...)
-    C, cocone = _oapply_cocone(uwd, diagrams; no_forgetting=no_forgetting)
-    return _colimit_certificate("oapply", collect(diagrams), C, cocone, kernels, utilities, σ;
-                                kw...)
+function export_colimit_certificate(
+        uwd::UndirectedWiringDiagram,
+        diagrams::AbstractVector{<:OpenInfluenceDiagram},
+        kernels::AbstractDict, utilities::AbstractDict,
+        σ::Strategy; no_forgetting::Bool = true, kw...
+    )
+    C, cocone = _oapply_cocone(uwd, diagrams; no_forgetting = no_forgetting)
+    return _colimit_certificate(
+        "oapply", collect(diagrams), C, cocone, kernels, utilities, σ;
+        kw...
+    )
 end
 
 # The leg record of the cocone map `f` from the apex of `piece` into the apex `P` of the
@@ -613,39 +747,55 @@ end
 function _colimit_leg(piece::OpenInfluenceDiagram, f, P)
     id = apex(piece)
     nm = nparts(P, :Mechanism)
-    return (variables=[f.Variable[v] - 1 for v in parts(id, :Variable)],
-            generators=vcat([f.Mechanism[m] - 1 for m in parts(id, :Mechanism)],
-                            [nm + f.Decision[d] - 1 for d in parts(id, :Decision)]),
-            utilities=[f.Utility[u] - 1 for u in parts(id, :Utility)])
+    return (
+        variables = [f.Variable[v] - 1 for v in parts(id, :Variable)],
+        generators = vcat(
+            [f.Mechanism[m] - 1 for m in parts(id, :Mechanism)],
+            [nm + f.Decision[d] - 1 for d in parts(id, :Decision)]
+        ),
+        utilities = [f.Utility[u] - 1 for u in parts(id, :Utility)],
+    )
 end
 
-function _colimit_certificate(op::String, pieces, C, cocone, kernels, utilities, σ;
-                              numeric_mode=:binary64_exact, exact_tables=nothing,
-                              description="", max_entries=1_000_000)
+function _colimit_certificate(
+        op::String, pieces, C, cocone, kernels, utilities, σ;
+        numeric_mode = :binary64_exact, exact_tables = nothing,
+        description = "", max_entries = 1_000_000
+    )
     description isa AbstractString ||
         throw(ArgumentError("export_colimit_certificate: description must be a string, not a $(typeof(description))"))
     if exact_tables === nothing
-        tables = (parts=fill(nothing, length(pieces)), composite=nothing)
+        tables = (parts = fill(nothing, length(pieces)), composite = nothing)
     else
         exact_tables isa NamedTuple &&
-        sort!(collect(keys(exact_tables))) == [:composite, :parts] &&
-        length(exact_tables.parts) == length(pieces) ||
+            sort!(collect(keys(exact_tables))) == [:composite, :parts] &&
+            length(exact_tables.parts) == length(pieces) ||
             throw(ArgumentError("export_colimit_certificate: exact_tables must be a named tuple (parts = [...], composite = ...) with one companion table per part"))
         tables = exact_tables
     end
     function certificate(o, t, name)
         text = isempty(description) ? name : "$(description) ($(name))"
-        return export_reward_certificate(o, kernels, utilities, σ; numeric_mode=numeric_mode,
-                                         exact_tables=t, description=text,
-                                         max_entries=max_entries)
+        return export_reward_certificate(
+            o, kernels, utilities, σ; numeric_mode = numeric_mode,
+            exact_tables = t, description = text,
+            max_entries = max_entries
+        )
     end
-    return OrderedDict{String,Any}("format" => _COLIMIT_CERTIFICATE_FORMAT,
-                                   "operation" => op,
-                                   "parts" => [certificate(o, t, "part $k")
-                                               for (k, (o, t)) in
-                                               enumerate(zip(pieces, tables.parts))],
-                                   "composite" => certificate(C, tables.composite,
-                                                              "composite"),
-                                   "legs" => [_colimit_leg(o, f, apex(C))
-                                              for (o, f) in zip(pieces, cocone)])
+    return OrderedDict{String, Any}(
+        "format" => _COLIMIT_CERTIFICATE_FORMAT,
+        "operation" => op,
+        "parts" => [
+            certificate(o, t, "part $k")
+                for (k, (o, t)) in
+                enumerate(zip(pieces, tables.parts))
+        ],
+        "composite" => certificate(
+            C, tables.composite,
+            "composite"
+        ),
+        "legs" => [
+            _colimit_leg(o, f, apex(C))
+                for (o, f) in zip(pieces, cocone)
+        ]
+    )
 end

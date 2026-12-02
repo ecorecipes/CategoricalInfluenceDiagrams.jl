@@ -23,4 +23,6 @@ using ACSets: attrs, acset_schema
     include("test_copy_discard.jl")
     include("test_errors.jl")
     include("test_docstrings.jl")
+    include("test_aqua.jl")
+    include("test_jet.jl")
 end

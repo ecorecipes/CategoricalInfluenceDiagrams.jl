@@ -23,23 +23,35 @@ Unlabelled structural schema of an influence diagram: the exact nine objects (`V
 `DecisionPrecedence`) and eleven homs of `SchInfluenceDiagram`, with all attributes
 forgotten so that Catlab pullbacks operate purely structurally.
 """
-const SchInfluenceDiagramStruct = BasicSchema([:Variable, :State, :Mechanism, :Input,
-                                               :Decision, :InformationInput, :Utility,
-                                               :UtilityInput, :DecisionPrecedence],
-                                              [(:state_variable, :State, :Variable),
-                                               (:target, :Mechanism, :Variable),
-                                               (:input_mechanism, :Input, :Mechanism),
-                                               (:input_variable, :Input, :Variable),
-                                               (:decision_variable, :Decision, :Variable),
-                                               (:information_decision, :InformationInput,
-                                                :Decision),
-                                               (:information_variable, :InformationInput,
-                                                :Variable),
-                                               (:utility_node, :UtilityInput, :Utility),
-                                               (:utility_variable, :UtilityInput,
-                                                :Variable),
-                                               (:earlier, :DecisionPrecedence, :Decision),
-                                               (:later, :DecisionPrecedence, :Decision)])
+const SchInfluenceDiagramStruct = BasicSchema(
+    [
+        :Variable, :State, :Mechanism, :Input,
+        :Decision, :InformationInput, :Utility,
+        :UtilityInput, :DecisionPrecedence,
+    ],
+    [
+        (:state_variable, :State, :Variable),
+        (:target, :Mechanism, :Variable),
+        (:input_mechanism, :Input, :Mechanism),
+        (:input_variable, :Input, :Variable),
+        (:decision_variable, :Decision, :Variable),
+        (
+            :information_decision, :InformationInput,
+            :Decision,
+        ),
+        (
+            :information_variable, :InformationInput,
+            :Variable,
+        ),
+        (:utility_node, :UtilityInput, :Utility),
+        (
+            :utility_variable, :UtilityInput,
+            :Variable,
+        ),
+        (:earlier, :DecisionPrecedence, :Decision),
+        (:later, :DecisionPrecedence, :Decision),
+    ]
+)
 
 """
     InfluenceDiagramStruct
@@ -48,12 +60,16 @@ Unlabelled ACSet type for [`SchInfluenceDiagramStruct`](@ref), with all eleven h
 indexed. Returned by [`unlabel_influence_diagram`](@ref) and used as the ambient category
 for genuine 9-sort Catlab pullbacks in `stratify`.
 """
-@acset_type InfluenceDiagramStruct(SchInfluenceDiagramStruct;
-                                   index=[:state_variable, :target, :input_mechanism,
-                                          :input_variable, :decision_variable,
-                                          :information_decision, :information_variable,
-                                          :utility_node, :utility_variable, :earlier,
-                                          :later])
+@acset_type InfluenceDiagramStruct(
+    SchInfluenceDiagramStruct;
+    index = [
+        :state_variable, :target, :input_mechanism,
+        :input_variable, :decision_variable,
+        :information_decision, :information_variable,
+        :utility_node, :utility_variable, :earlier,
+        :later,
+    ]
+)
 
 """
     unlabel_influence_diagram(id::AbstractInfluenceDiagram) -> InfluenceDiagramStruct
@@ -66,25 +82,39 @@ objects.
 function unlabel_influence_diagram(id::AbstractInfluenceDiagram)
     s = InfluenceDiagramStruct()
     add_parts!(s, :Variable, nparts(id, :Variable))
-    add_parts!(s, :State, nparts(id, :State);
-               state_variable=collect(Int, subpart(id, :state_variable)))
-    add_parts!(s, :Mechanism, nparts(id, :Mechanism);
-               target=collect(Int, subpart(id, :target)))
-    add_parts!(s, :Input, nparts(id, :Input);
-               input_mechanism=collect(Int, subpart(id, :input_mechanism)),
-               input_variable=collect(Int, subpart(id, :input_variable)))
-    add_parts!(s, :Decision, nparts(id, :Decision);
-               decision_variable=collect(Int, subpart(id, :decision_variable)))
-    add_parts!(s, :InformationInput, nparts(id, :InformationInput);
-               information_decision=collect(Int, subpart(id, :information_decision)),
-               information_variable=collect(Int, subpart(id, :information_variable)))
+    add_parts!(
+        s, :State, nparts(id, :State);
+        state_variable = collect(Int, subpart(id, :state_variable))
+    )
+    add_parts!(
+        s, :Mechanism, nparts(id, :Mechanism);
+        target = collect(Int, subpart(id, :target))
+    )
+    add_parts!(
+        s, :Input, nparts(id, :Input);
+        input_mechanism = collect(Int, subpart(id, :input_mechanism)),
+        input_variable = collect(Int, subpart(id, :input_variable))
+    )
+    add_parts!(
+        s, :Decision, nparts(id, :Decision);
+        decision_variable = collect(Int, subpart(id, :decision_variable))
+    )
+    add_parts!(
+        s, :InformationInput, nparts(id, :InformationInput);
+        information_decision = collect(Int, subpart(id, :information_decision)),
+        information_variable = collect(Int, subpart(id, :information_variable))
+    )
     add_parts!(s, :Utility, nparts(id, :Utility))
-    add_parts!(s, :UtilityInput, nparts(id, :UtilityInput);
-               utility_node=collect(Int, subpart(id, :utility_node)),
-               utility_variable=collect(Int, subpart(id, :utility_variable)))
-    add_parts!(s, :DecisionPrecedence, nparts(id, :DecisionPrecedence);
-               earlier=collect(Int, subpart(id, :earlier)),
-               later=collect(Int, subpart(id, :later)))
+    add_parts!(
+        s, :UtilityInput, nparts(id, :UtilityInput);
+        utility_node = collect(Int, subpart(id, :utility_node)),
+        utility_variable = collect(Int, subpart(id, :utility_variable))
+    )
+    add_parts!(
+        s, :DecisionPrecedence, nparts(id, :DecisionPrecedence);
+        earlier = collect(Int, subpart(id, :earlier)),
+        later = collect(Int, subpart(id, :later))
+    )
     return s
 end
 
@@ -96,10 +126,12 @@ _base_id(o::OpenInfluenceDiagram) = apex(o)
 # Edge-type registry for InfluenceDiagram type nets (bounded FIFO keyed by objectid; avoids WeakRef on immutable ACSets)
 ########################################################################################################################
 
-const _IDEdgeMaps = NamedTuple{(:input, :info, :utility_input, :precedence),
-                               NTuple{4,Dict{Symbol,Int}}}
+const _IDEdgeMaps = NamedTuple{
+    (:input, :info, :utility_input, :precedence),
+    NTuple{4, Dict{Symbol, Int}},
+}
 
-const _ID_EDGE_TYPE_REGISTRY = Dict{UInt,_IDEdgeMaps}()
+const _ID_EDGE_TYPE_REGISTRY = Dict{UInt, _IDEdgeMaps}()
 const _ID_EDGE_TYPE_ORDER = UInt[]
 const _ID_EDGE_TYPE_LIMIT = 4096
 
@@ -118,8 +150,10 @@ end
 function _id_edge_type_maps(type_net::InfluenceDiagram)
     entry = get(_ID_EDGE_TYPE_REGISTRY, objectid(type_net), nothing)
     entry !== nothing && return entry
-    return (input=Dict{Symbol,Int}(), info=Dict{Symbol,Int}(),
-            utility_input=Dict{Symbol,Int}(), precedence=Dict{Symbol,Int}())
+    return (
+        input = Dict{Symbol, Int}(), info = Dict{Symbol, Int}(),
+        utility_input = Dict{Symbol, Int}(), precedence = Dict{Symbol, Int}(),
+    )
 end
 
 # Typed influence diagrams and stratum topologies
@@ -137,15 +171,23 @@ The inner constructor verifies domain, codomain and naturality across all nine o
 Build instances ergonomically with [`id_type_net`](@ref),
 [`typed_influence_diagram`](@ref) and [`stratum_influence_diagram`](@ref).
 """
-struct TypedInfluenceDiagram{D<:Union{InfluenceDiagram,OpenInfluenceDiagram},
-                             T<:ACSetTransformation}
+struct TypedInfluenceDiagram{
+        D <: Union{InfluenceDiagram, OpenInfluenceDiagram},
+        T <: ACSetTransformation,
+    }
     diagram::D
     type_net::InfluenceDiagram
     type_map::T
-    function TypedInfluenceDiagram(diagram::D, type_net::InfluenceDiagram,
-                                   type_map::T) where {D<:Union{InfluenceDiagram,
-                                                                OpenInfluenceDiagram},
-                                                       T<:ACSetTransformation}
+    function TypedInfluenceDiagram(
+            diagram::D, type_net::InfluenceDiagram,
+            type_map::T
+        ) where {
+            D <: Union{
+                InfluenceDiagram,
+                OpenInfluenceDiagram,
+            },
+            T <: ACSetTransformation,
+        }
         expected_dom = unlabel_influence_diagram(diagram)
         expected_codom = unlabel_influence_diagram(type_net)
         dom(type_map) == expected_dom ||
@@ -154,25 +196,27 @@ struct TypedInfluenceDiagram{D<:Union{InfluenceDiagram,OpenInfluenceDiagram},
             throw(ArgumentError("TypedInfluenceDiagram: codom(type_map) does not match unlabel_influence_diagram(type_net)"))
         is_natural(type_map) ||
             throw(ArgumentError("TypedInfluenceDiagram: type_map is not a natural transformation across all 9 objects"))
-        return new{D,T}(diagram, type_net, type_map)
+        return new{D, T}(diagram, type_net, type_map)
     end
 end
 
 function Base.show(io::IO, td::TypedInfluenceDiagram)
     id = _base_id(td.diagram)
     kind = td.diagram isa OpenInfluenceDiagram ? "open" : "closed"
-    return print(io, "TypedInfluenceDiagram(", kind, ", ", nparts(id, :Variable),
-                 " variables, ", nparts(id, :Decision), " decisions, ",
-                 nparts(id, :Utility), " utilities -> ", nparts(td.type_net, :Variable),
-                 " types)")
+    return print(
+        io, "TypedInfluenceDiagram(", kind, ", ", nparts(id, :Variable),
+        " variables, ", nparts(id, :Decision), " decisions, ",
+        nparts(id, :Utility), " utilities -> ", nparts(td.type_net, :Variable),
+        " types)"
+    )
 end
 
 function _normalize_id_pair_specs(entries, what::AbstractString)
-    specs = Pair{Symbol,Pair{Symbol,Symbol}}[]
+    specs = Pair{Symbol, Pair{Symbol, Symbol}}[]
     for entry in entries
-        if entry isa Pair{Symbol,<:Pair{Symbol,Symbol}}
+        if entry isa Pair{Symbol, <:Pair{Symbol, Symbol}}
             push!(specs, entry.first => (entry.second.first => entry.second.second))
-        elseif entry isa Pair{Symbol,Symbol}
+        elseif entry isa Pair{Symbol, Symbol}
             push!(specs, Symbol(entry.first, :_to_, entry.second) => entry)
         else
             throw(ArgumentError("id_type_net: $what entries must be `name => (src => tgt)` or `src => tgt`, got $(repr(entry))"))
@@ -183,13 +227,13 @@ end
 
 function _normalize_decision_specs(vtypes::Vector{Symbol}, decision_types)
     if decision_types === nothing
-        return Pair{Symbol,Symbol}[t => t for t in vtypes]
+        return Pair{Symbol, Symbol}[t => t for t in vtypes]
     end
-    specs = Pair{Symbol,Symbol}[]
+    specs = Pair{Symbol, Symbol}[]
     for entry in decision_types
         if entry isa Symbol
             push!(specs, entry => entry)
-        elseif entry isa Pair{Symbol,Symbol}
+        elseif entry isa Pair{Symbol, Symbol}
             push!(specs, entry)
         else
             throw(ArgumentError("id_type_net: decision_types entries must be `Symbol` or `dec_name => var_type`, got $(repr(entry))"))
@@ -215,10 +259,12 @@ as distinct parts whose names are resolved by [`typed_influence_diagram`](@ref) 
 [`stratum_influence_diagram`](@ref). Supports both per-stratum local decisions/utilities
 and shared regional decisions/utilities (for example `variable_types = [:local, :regional]`).
 """
-function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_types=nothing,
-                     decision_types=nothing, info_edge_types=nothing,
-                     utility_types=nothing, utility_edge_types=nothing,
-                     precedence_types=nothing)
+function id_type_net(;
+        variable_types::AbstractVector{Symbol} = [:local], edge_types = nothing,
+        decision_types = nothing, info_edge_types = nothing,
+        utility_types = nothing, utility_edge_types = nothing,
+        precedence_types = nothing
+    )
     isempty(variable_types) &&
         throw(ArgumentError("id_type_net: variable_types must be non-empty"))
     vtypes = collect(Symbol, variable_types)
@@ -229,9 +275,9 @@ function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_typ
     edge_specs = if edge_types === nothing
         if length(vtypes) == 1
             t = only(vtypes)
-            Pair{Symbol,Pair{Symbol,Symbol}}[:within => (t => t)]
+            Pair{Symbol, Pair{Symbol, Symbol}}[:within => (t => t)]
         else
-            sp = Pair{Symbol,Pair{Symbol,Symbol}}[]
+            sp = Pair{Symbol, Pair{Symbol, Symbol}}[]
             for t in vtypes
                 push!(sp, Symbol(:within_, t) => (t => t))
             end
@@ -256,9 +302,9 @@ function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_typ
 
     # InformationInput specs
     info_specs = if info_edge_types === nothing
-        sp = Pair{Symbol,Pair{Symbol,Symbol}}[]
+        sp = Pair{Symbol, Pair{Symbol, Symbol}}[]
         seen_names = Set{Symbol}()
-        seen_pairs = Set{Tuple{Symbol,Symbol}}()
+        seen_pairs = Set{Tuple{Symbol, Symbol}}()
         # Mirror edge_specs onto every decision controlling the target variable type.
         for (ename, (src, tgt)) in edge_specs
             for (dname, d_vt) in dec_specs
@@ -287,7 +333,7 @@ function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_typ
 
     # UtilityInput specs
     util_edge_specs = if utility_edge_types === nothing
-        sp = Pair{Symbol,Pair{Symbol,Symbol}}[]
+        sp = Pair{Symbol, Pair{Symbol, Symbol}}[]
         for u in utypes, v in vtypes
             nm = if length(utypes) == 1 && length(vtypes) == 1 && v == u
                 :within
@@ -305,7 +351,7 @@ function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_typ
 
     # DecisionPrecedence specs
     prec_specs = if precedence_types === nothing
-        sp = Pair{Symbol,Pair{Symbol,Symbol}}[]
+        sp = Pair{Symbol, Pair{Symbol, Symbol}}[]
         for d in dec_names
             nm = length(dec_names) == 1 ? :prec_within : Symbol(:prec_within_, d)
             push!(sp, nm => (d => d))
@@ -320,13 +366,13 @@ function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_typ
     end
 
     type_net = InfluenceDiagram()
-    mech_for = Dict{Symbol,Int}()
+    mech_for = Dict{Symbol, Int}()
     for vt in vtypes
-        v = add_variable!(type_net, vt; states=[:_])
-        mech_for[vt] = add_mechanism!(type_net, v; name=Symbol(vt, "_mechanism"))
+        v = add_variable!(type_net, vt; states = [:_])
+        mech_for[vt] = add_mechanism!(type_net, v; name = Symbol(vt, "_mechanism"))
     end
 
-    input_ids_map = Dict{Symbol,Int}()
+    input_ids_map = Dict{Symbol, Int}()
     for (ename, (src, tgt)) in edge_specs
         haskey(input_ids_map, ename) &&
             throw(ArgumentError("id_type_net: duplicate edge type name :$ename"))
@@ -334,18 +380,20 @@ function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_typ
             throw(ArgumentError("id_type_net: edge :$ename references unknown source type :$src"))
         has_variable(type_net, tgt) ||
             throw(ArgumentError("id_type_net: edge :$ename references unknown target type :$tgt"))
-        input_ids_map[ename] = add_input!(type_net, mech_for[tgt],
-                                          variable_id(type_net, src))
+        input_ids_map[ename] = add_input!(
+            type_net, mech_for[tgt],
+            variable_id(type_net, src)
+        )
     end
 
-    dec_for = Dict{Symbol,Int}()
+    dec_for = Dict{Symbol, Int}()
     for (dname, d_vt) in dec_specs
         has_variable(type_net, d_vt) ||
             throw(ArgumentError("id_type_net: decision type :$dname references unknown variable type :$d_vt"))
-        dec_for[dname] = add_decision!(type_net, variable_id(type_net, d_vt); name=dname)
+        dec_for[dname] = add_decision!(type_net, variable_id(type_net, d_vt); name = dname)
     end
 
-    info_ids_map = Dict{Symbol,Int}()
+    info_ids_map = Dict{Symbol, Int}()
     for (ename, (src, dname)) in info_specs
         haskey(info_ids_map, ename) &&
             throw(ArgumentError("id_type_net: duplicate info edge type name :$ename"))
@@ -353,16 +401,18 @@ function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_typ
             throw(ArgumentError("id_type_net: info edge :$ename references unknown variable type :$src"))
         haskey(dec_for, dname) ||
             throw(ArgumentError("id_type_net: info edge :$ename references unknown decision type :$dname"))
-        info_ids_map[ename] = add_information!(type_net, dec_for[dname],
-                                               variable_id(type_net, src))
+        info_ids_map[ename] = add_information!(
+            type_net, dec_for[dname],
+            variable_id(type_net, src)
+        )
     end
 
-    util_for = Dict{Symbol,Int}()
+    util_for = Dict{Symbol, Int}()
     for ut in utypes
         util_for[ut] = add_utility!(type_net, ut)
     end
 
-    uinput_ids_map = Dict{Symbol,Int}()
+    uinput_ids_map = Dict{Symbol, Int}()
     for (ename, (src, ut)) in util_edge_specs
         haskey(uinput_ids_map, ename) &&
             throw(ArgumentError("id_type_net: duplicate utility edge type name :$ename"))
@@ -370,11 +420,13 @@ function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_typ
             throw(ArgumentError("id_type_net: utility edge :$ename references unknown variable type :$src"))
         haskey(util_for, ut) ||
             throw(ArgumentError("id_type_net: utility edge :$ename references unknown utility type :$ut"))
-        uinput_ids_map[ename] = add_utility_input!(type_net, util_for[ut],
-                                                   variable_id(type_net, src))
+        uinput_ids_map[ename] = add_utility_input!(
+            type_net, util_for[ut],
+            variable_id(type_net, src)
+        )
     end
 
-    prec_ids_map = Dict{Symbol,Int}()
+    prec_ids_map = Dict{Symbol, Int}()
     for (ename, (e_dec, l_dec)) in prec_specs
         haskey(prec_ids_map, ename) &&
             throw(ArgumentError("id_type_net: duplicate precedence type name :$ename"))
@@ -385,15 +437,21 @@ function id_type_net(; variable_types::AbstractVector{Symbol}=[:local], edge_typ
         prec_ids_map[ename] = add_precedence!(type_net, dec_for[e_dec] => dec_for[l_dec])
     end
 
-    _register_id_edge_types!(type_net,
-                             (input=input_ids_map, info=info_ids_map,
-                              utility_input=uinput_ids_map, precedence=prec_ids_map))
+    _register_id_edge_types!(
+        type_net,
+        (
+            input = input_ids_map, info = info_ids_map,
+            utility_input = uinput_ids_map, precedence = prec_ids_map,
+        )
+    )
     return type_net
 end
 
-function _pick_id_edge(candidates::Vector{Int}, edge_map::Dict{Symbol,Int},
-                       default_edge_type, preferred_names::Tuple{Vararg{Symbol}},
-                       src_label::Symbol, tgt_label::Symbol, what::AbstractString)
+function _pick_id_edge(
+        candidates::Vector{Int}, edge_map::Dict{Symbol, Int},
+        default_edge_type, preferred_names::Tuple{Vararg{Symbol}},
+        src_label::Symbol, tgt_label::Symbol, what::AbstractString
+    )
     isempty(candidates) &&
         throw(ArgumentError("$what: no matching edge from :$src_label to :$tgt_label in type_net"))
     length(candidates) == 1 && return only(candidates)
@@ -446,14 +504,16 @@ matching utility type `t` when present (otherwise `:local` or the unique utility
 variable's type; all four edge sorts default to the unique matching edge (or within-type
 edge among parallel self-edges).
 """
-function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagram},
-                                 type_net::InfluenceDiagram;
-                                 variable_types=Dict{Symbol,Symbol}(), input_types=Dict(),
-                                 decision_types=Dict{Symbol,Symbol}(), info_types=Dict(),
-                                 utility_types=Dict{Symbol,Symbol}(),
-                                 utility_input_types=Dict(), precedence_types=Dict(),
-                                 default_variable_type::Union{Nothing,Symbol}=nothing,
-                                 default_edge_type::Union{Nothing,Symbol,Int}=nothing)
+function typed_influence_diagram(
+        diag::Union{InfluenceDiagram, OpenInfluenceDiagram},
+        type_net::InfluenceDiagram;
+        variable_types = Dict{Symbol, Symbol}(), input_types = Dict(),
+        decision_types = Dict{Symbol, Symbol}(), info_types = Dict(),
+        utility_types = Dict{Symbol, Symbol}(),
+        utility_input_types = Dict(), precedence_types = Dict(),
+        default_variable_type::Union{Nothing, Symbol} = nothing,
+        default_edge_type::Union{Nothing, Symbol, Int} = nothing
+    )
     id = _base_id(diag)
     def_vt = _default_type_var(type_net, default_variable_type)
     if variable_types isa AbstractDict
@@ -477,7 +537,7 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
     end
 
     # 2. State
-    type_state = Dict{Int,Int}()
+    type_state = Dict{Int, Int}()
     for tv in parts(type_net, :Variable)
         sts = state_ids(type_net, tv)
         length(sts) == 1 ||
@@ -487,7 +547,7 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
     smap = Int[type_state[vmap[subpart(id, s, :state_variable)]] for s in parts(id, :State)]
 
     # 3. Mechanism
-    type_mech = Dict{Int,Int}()
+    type_mech = Dict{Int, Int}()
     for tv in parts(type_net, :Variable)
         ms = incident(type_net, tv, :target)
         length(ms) == 1 && (type_mech[tv] = only(ms))
@@ -509,25 +569,33 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
         sv = subpart(id, e, :input_variable)
         tv = target(id, m)
         src_t, tgt_m = vmap[sv], mmap[m]
-        override = _lookup_edge_override(e, variable_name(id, sv), variable_name(id, tv),
-                                         input_types)
+        override = _lookup_edge_override(
+            e, variable_name(id, sv), variable_name(id, tv),
+            input_types
+        )
         if override !== nothing
-            eid = _resolve_edge_type_id(edge_maps.input, override, nparts(type_net, :Input),
-                                        "typed_influence_diagram")
+            eid = _resolve_edge_type_id(
+                edge_maps.input, override, nparts(type_net, :Input),
+                "typed_influence_diagram"
+            )
             subpart(type_net, eid, :input_variable) == src_t &&
-            subpart(type_net, eid, :input_mechanism) == tgt_m ||
+                subpart(type_net, eid, :input_mechanism) == tgt_m ||
                 throw(ArgumentError("typed_influence_diagram: causal edge :$(variable_name(id, sv)) => :$(variable_name(id, tv)) is incompatible with assigned edge type $(repr(override))"))
             imap[e] = eid
         else
-            candidates = Int[eB
-                             for eB in parts(type_net, :Input)
-                             if subpart(type_net, eB, :input_variable) == src_t &&
-                subpart(type_net, eB, :input_mechanism) == tgt_m]
+            candidates = Int[
+                eB
+                    for eB in parts(type_net, :Input)
+                    if subpart(type_net, eB, :input_variable) == src_t &&
+                    subpart(type_net, eB, :input_mechanism) == tgt_m
+            ]
             tname = variable_name(type_net, vmap[tv])
-            imap[e] = _pick_id_edge(candidates, edge_maps.input, default_edge_type,
-                                    (:within, Symbol(:within_, tname), :local),
-                                    variable_name(type_net, src_t), tname,
-                                    "typed_influence_diagram")
+            imap[e] = _pick_id_edge(
+                candidates, edge_maps.input, default_edge_type,
+                (:within, Symbol(:within_, tname), :local),
+                variable_name(type_net, src_t), tname,
+                "typed_influence_diagram"
+            )
         end
     end
 
@@ -556,32 +624,44 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
         d = subpart(id, e, :information_decision)
         sv = subpart(id, e, :information_variable)
         src_t, tgt_d = vmap[sv], dmap[d]
-        override = _lookup_edge_override(e, variable_name(id, sv), decision_name(id, d),
-                                         info_types)
+        override = _lookup_edge_override(
+            e, variable_name(id, sv), decision_name(id, d),
+            info_types
+        )
         if override !== nothing
-            eid = _resolve_edge_type_id(edge_maps.info, override,
-                                        nparts(type_net, :InformationInput),
-                                        "typed_influence_diagram")
+            eid = _resolve_edge_type_id(
+                edge_maps.info, override,
+                nparts(type_net, :InformationInput),
+                "typed_influence_diagram"
+            )
             subpart(type_net, eid, :information_variable) == src_t &&
-            subpart(type_net, eid, :information_decision) == tgt_d ||
+                subpart(type_net, eid, :information_decision) == tgt_d ||
                 throw(ArgumentError("typed_influence_diagram: information edge :$(variable_name(id, sv)) => :$(decision_name(id, d)) is incompatible with assigned info type $(repr(override))"))
             infomap[e] = eid
         else
-            candidates = Int[eB
-                             for eB in parts(type_net, :InformationInput)
-                             if subpart(type_net, eB, :information_variable) == src_t &&
-                subpart(type_net, eB, :information_decision) == tgt_d]
+            candidates = Int[
+                eB
+                    for eB in parts(type_net, :InformationInput)
+                    if subpart(type_net, eB, :information_variable) == src_t &&
+                    subpart(type_net, eB, :information_decision) == tgt_d
+            ]
             d_tname = decision_name(type_net, tgt_d)
-            infomap[e] = _pick_id_edge(candidates, edge_maps.info, default_edge_type,
-                                       (:within, Symbol(:within_, d_tname), :info_within,
-                                        :local), variable_name(type_net, src_t), d_tname,
-                                       "typed_influence_diagram")
+            infomap[e] = _pick_id_edge(
+                candidates, edge_maps.info, default_edge_type,
+                (
+                    :within, Symbol(:within_, d_tname), :info_within,
+                    :local,
+                ), variable_name(type_net, src_t), d_tname,
+                "typed_influence_diagram"
+            )
         end
     end
 
     # 7. Utility
-    type_util_by_name = Dict{Symbol,Int}(utility_name(type_net, u) => u
-                                         for u in parts(type_net, :Utility))
+    type_util_by_name = Dict{Symbol, Int}(
+        utility_name(type_net, u) => u
+            for u in parts(type_net, :Utility)
+    )
     umap = Vector{Int}(undef, nparts(id, :Utility))
     for u in parts(id, :Utility)
         uname = utility_name(id, u)
@@ -593,12 +673,12 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
         else
             sc_types = unique(Int[vmap[v] for v in utility_scope(id, u)])
             if length(sc_types) == 1 &&
-               haskey(type_util_by_name, variable_name(type_net, only(sc_types)))
+                    haskey(type_util_by_name, variable_name(type_net, only(sc_types)))
                 umap[u] = type_util_by_name[variable_name(type_net, only(sc_types))]
             elseif haskey(type_util_by_name, :local)
                 umap[u] = type_util_by_name[:local]
             elseif def_vt !== nothing &&
-                   haskey(type_util_by_name, variable_name(type_net, def_vt))
+                    haskey(type_util_by_name, variable_name(type_net, def_vt))
                 umap[u] = type_util_by_name[variable_name(type_net, def_vt)]
             else
                 throw(ArgumentError("typed_influence_diagram: utility :$uname has no assigned utility type; specify utility_types explicitly"))
@@ -612,26 +692,34 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
         u = subpart(id, e, :utility_node)
         sv = subpart(id, e, :utility_variable)
         src_t, tgt_u = vmap[sv], umap[u]
-        override = _lookup_edge_override(e, variable_name(id, sv), utility_name(id, u),
-                                         utility_input_types)
+        override = _lookup_edge_override(
+            e, variable_name(id, sv), utility_name(id, u),
+            utility_input_types
+        )
         if override !== nothing
-            eid = _resolve_edge_type_id(edge_maps.utility_input, override,
-                                        nparts(type_net, :UtilityInput),
-                                        "typed_influence_diagram")
+            eid = _resolve_edge_type_id(
+                edge_maps.utility_input, override,
+                nparts(type_net, :UtilityInput),
+                "typed_influence_diagram"
+            )
             subpart(type_net, eid, :utility_variable) == src_t &&
-            subpart(type_net, eid, :utility_node) == tgt_u ||
+                subpart(type_net, eid, :utility_node) == tgt_u ||
                 throw(ArgumentError("typed_influence_diagram: utility edge :$(variable_name(id, sv)) => :$(utility_name(id, u)) is incompatible with assigned utility edge type $(repr(override))"))
             uimap[e] = eid
         else
-            candidates = Int[eB
-                             for eB in parts(type_net, :UtilityInput)
-                             if subpart(type_net, eB, :utility_variable) == src_t &&
-                subpart(type_net, eB, :utility_node) == tgt_u]
+            candidates = Int[
+                eB
+                    for eB in parts(type_net, :UtilityInput)
+                    if subpart(type_net, eB, :utility_variable) == src_t &&
+                    subpart(type_net, eB, :utility_node) == tgt_u
+            ]
             u_tname = utility_name(type_net, tgt_u)
-            uimap[e] = _pick_id_edge(candidates, edge_maps.utility_input, nothing,
-                                     (:within, Symbol(:within_, u_tname), :local),
-                                     variable_name(type_net, src_t), u_tname,
-                                     "typed_influence_diagram")
+            uimap[e] = _pick_id_edge(
+                candidates, edge_maps.utility_input, nothing,
+                (:within, Symbol(:within_, u_tname), :local),
+                variable_name(type_net, src_t), u_tname,
+                "typed_influence_diagram"
+            )
         end
     end
 
@@ -641,33 +729,45 @@ function typed_influence_diagram(diag::Union{InfluenceDiagram,OpenInfluenceDiagr
         e_d = subpart(id, p, :earlier)
         l_d = subpart(id, p, :later)
         et, lt = dmap[e_d], dmap[l_d]
-        override = _lookup_edge_override(p, decision_name(id, e_d), decision_name(id, l_d),
-                                         precedence_types)
+        override = _lookup_edge_override(
+            p, decision_name(id, e_d), decision_name(id, l_d),
+            precedence_types
+        )
         if override !== nothing
-            pid = _resolve_edge_type_id(edge_maps.precedence, override,
-                                        nparts(type_net, :DecisionPrecedence),
-                                        "typed_influence_diagram")
+            pid = _resolve_edge_type_id(
+                edge_maps.precedence, override,
+                nparts(type_net, :DecisionPrecedence),
+                "typed_influence_diagram"
+            )
             subpart(type_net, pid, :earlier) == et &&
-            subpart(type_net, pid, :later) == lt ||
+                subpart(type_net, pid, :later) == lt ||
                 throw(ArgumentError("typed_influence_diagram: precedence :$(decision_name(id, e_d)) => :$(decision_name(id, l_d)) is incompatible with assigned precedence type $(repr(override))"))
             pmap[p] = pid
         else
-            candidates = Int[pB
-                             for pB in parts(type_net, :DecisionPrecedence)
-                             if subpart(type_net, pB, :earlier) == et &&
-                subpart(type_net, pB, :later) == lt]
+            candidates = Int[
+                pB
+                    for pB in parts(type_net, :DecisionPrecedence)
+                    if subpart(type_net, pB, :earlier) == et &&
+                    subpart(type_net, pB, :later) == lt
+            ]
             e_tname, l_tname = decision_name(type_net, et), decision_name(type_net, lt)
-            pmap[p] = _pick_id_edge(candidates, edge_maps.precedence, nothing,
-                                    (:prec_within, Symbol(:prec_within_, e_tname), :within),
-                                    e_tname, l_tname, "typed_influence_diagram")
+            pmap[p] = _pick_id_edge(
+                candidates, edge_maps.precedence, nothing,
+                (:prec_within, Symbol(:prec_within_, e_tname), :within),
+                e_tname, l_tname, "typed_influence_diagram"
+            )
         end
     end
 
-    f = ACSetTransformation((Variable=vmap, State=smap, Mechanism=mmap, Input=imap,
-                             Decision=dmap, InformationInput=infomap, Utility=umap,
-                             UtilityInput=uimap, DecisionPrecedence=pmap),
-                            unlabel_influence_diagram(id),
-                            unlabel_influence_diagram(type_net))
+    f = ACSetTransformation(
+        (
+            Variable = vmap, State = smap, Mechanism = mmap, Input = imap,
+            Decision = dmap, InformationInput = infomap, Utility = umap,
+            UtilityInput = uimap, DecisionPrecedence = pmap,
+        ),
+        unlabel_influence_diagram(id),
+        unlabel_influence_diagram(type_net)
+    )
     return TypedInfluenceDiagram(diag, type_net, f)
 end
 
@@ -694,21 +794,39 @@ as `var_type`.
   cross-stratum `InformationInput` edges `k_i => k_j` (`i < j`); `:none` keeps only
   within-stratum (and cross-type) precedence rows.
 """
-function stratum_influence_diagram(strata::AbstractVector{Symbol},
-                                   type_net::InfluenceDiagram;
-                                   coupling::AbstractDict=Dict{Symbol,
-                                                               Vector{Pair{Symbol,Symbol}}}(),
-                                   info_coupling::AbstractDict=Dict{Symbol,
-                                                                    Vector{Pair{Symbol,
-                                                                                Symbol}}}(),
-                                   utility_coupling::AbstractDict=Dict{Symbol,
-                                                                       Vector{Pair{Symbol,
-                                                                                   Symbol}}}(),
-                                   decision_order::Symbol=:sequential,
-                                   no_forgetting::Bool=false,
-                                   shared_nodes::AbstractVector{<:Pair{Symbol,Symbol}}=Pair{Symbol,
-                                                                                            Symbol}[],
-                                   local_type::Symbol=:local, self_coupling::Bool=true)
+function stratum_influence_diagram(
+        strata::AbstractVector{Symbol},
+        type_net::InfluenceDiagram;
+        coupling::AbstractDict = Dict{
+            Symbol,
+            Vector{Pair{Symbol, Symbol}},
+        }(),
+        info_coupling::AbstractDict = Dict{
+            Symbol,
+            Vector{
+                Pair{
+                    Symbol,
+                    Symbol,
+                },
+            },
+        }(),
+        utility_coupling::AbstractDict = Dict{
+            Symbol,
+            Vector{
+                Pair{
+                    Symbol,
+                    Symbol,
+                },
+            },
+        }(),
+        decision_order::Symbol = :sequential,
+        no_forgetting::Bool = false,
+        shared_nodes::AbstractVector{<:Pair{Symbol, Symbol}} = Pair{
+            Symbol,
+            Symbol,
+        }[],
+        local_type::Symbol = :local, self_coupling::Bool = true
+    )
     decision_order in (:sequential, :none) ||
         throw(ArgumentError("stratum_influence_diagram: decision_order must be :sequential or :none, got :$decision_order"))
     allunique(strata) ||
@@ -717,7 +835,7 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
         throw(ArgumentError("stratum_influence_diagram: local_type :$local_type is not a variable of type_net"))
     local_tid = variable_id(type_net, local_type)
 
-    node_specs = Pair{Symbol,Int}[k => local_tid for k in strata]
+    node_specs = Pair{Symbol, Int}[k => local_tid for k in strata]
     seen_names = Set{Symbol}(strata)
     for (nname, vt) in shared_nodes
         nname in seen_names &&
@@ -730,8 +848,8 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
     isempty(node_specs) &&
         throw(ArgumentError("stratum_influence_diagram: at least one stratum or shared node is required"))
 
-    type_state = Dict{Int,Int}()
-    type_mech = Dict{Int,Int}()
+    type_state = Dict{Int, Int}()
+    type_mech = Dict{Int, Int}()
     for tv in parts(type_net, :Variable)
         sts = state_ids(type_net, tv)
         length(sts) == 1 ||
@@ -744,24 +862,30 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
     end
 
     edge_maps = _id_edge_type_maps(type_net)
-    coupling_by_eid = Dict{Int,Vector{Pair{Symbol,Symbol}}}()
+    coupling_by_eid = Dict{Int, Vector{Pair{Symbol, Symbol}}}()
     for (k, ps) in coupling
-        eid = _resolve_edge_type_id(edge_maps.input, k, nparts(type_net, :Input),
-                                    "stratum_influence_diagram")
-        coupling_by_eid[eid] = collect(Pair{Symbol,Symbol}, ps)
+        eid = _resolve_edge_type_id(
+            edge_maps.input, k, nparts(type_net, :Input),
+            "stratum_influence_diagram"
+        )
+        coupling_by_eid[eid] = collect(Pair{Symbol, Symbol}, ps)
     end
-    info_by_eid = Dict{Int,Vector{Pair{Symbol,Symbol}}}()
+    info_by_eid = Dict{Int, Vector{Pair{Symbol, Symbol}}}()
     for (k, ps) in info_coupling
-        eid = _resolve_edge_type_id(edge_maps.info, k, nparts(type_net, :InformationInput),
-                                    "stratum_influence_diagram")
-        info_by_eid[eid] = collect(Pair{Symbol,Symbol}, ps)
+        eid = _resolve_edge_type_id(
+            edge_maps.info, k, nparts(type_net, :InformationInput),
+            "stratum_influence_diagram"
+        )
+        info_by_eid[eid] = collect(Pair{Symbol, Symbol}, ps)
     end
-    util_by_eid = Dict{Int,Vector{Pair{Symbol,Symbol}}}()
+    util_by_eid = Dict{Int, Vector{Pair{Symbol, Symbol}}}()
     for (k, ps) in utility_coupling
-        eid = _resolve_edge_type_id(edge_maps.utility_input, k,
-                                    nparts(type_net, :UtilityInput),
-                                    "stratum_influence_diagram")
-        util_by_eid[eid] = collect(Pair{Symbol,Symbol}, ps)
+        eid = _resolve_edge_type_id(
+            edge_maps.utility_input, k,
+            nparts(type_net, :UtilityInput),
+            "stratum_influence_diagram"
+        )
+        util_by_eid[eid] = collect(Pair{Symbol, Symbol}, ps)
     end
 
     S = InfluenceDiagram()
@@ -775,23 +899,25 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
     uimap = Int[]
     pmap = Int[]
 
-    nodes_by_type = Dict{Int,Vector{Int}}()
-    node_id = Dict{Symbol,Int}()
-    node_type = Dict{Int,Int}()
-    node_mech = Dict{Int,Int}()
-    decs_by_type = Dict{Int,Vector{Int}}()
-    node_dec = Dict{Tuple{Int,Int},Int}()   # (node_var_id, type_dec_id) => strat_dec_id
-    utils_by_type = Dict{Int,Vector{Int}}()
-    node_util = Dict{Tuple{Int,Int},Int}()  # (node_var_id, type_util_id) => strat_util_id
+    nodes_by_type = Dict{Int, Vector{Int}}()
+    node_id = Dict{Symbol, Int}()
+    node_type = Dict{Int, Int}()
+    node_mech = Dict{Int, Int}()
+    decs_by_type = Dict{Int, Vector{Int}}()
+    node_dec = Dict{Tuple{Int, Int}, Int}()   # (node_var_id, type_dec_id) => strat_dec_id
+    utils_by_type = Dict{Int, Vector{Int}}()
+    node_util = Dict{Tuple{Int, Int}, Int}()  # (node_var_id, type_util_id) => strat_util_id
 
-    type_util_by_name = Dict{Symbol,Int}(utility_name(type_net, u) => u
-                                         for u in parts(type_net, :Utility))
+    type_util_by_name = Dict{Symbol, Int}(
+        utility_name(type_net, u) => u
+            for u in parts(type_net, :Utility)
+    )
     single_util_fallback = nparts(type_net, :Utility) == 1 &&
-                           !haskey(type_util_by_name, local_type)
+        !haskey(type_util_by_name, local_type)
 
     for (nname, tid) in node_specs
-        v = add_variable!(S, nname; states=[:_])
-        m = add_mechanism!(S, v; name=Symbol(nname, "_mechanism"))
+        v = add_variable!(S, nname; states = [:_])
+        m = add_mechanism!(S, v; name = Symbol(nname, "_mechanism"))
         push!(vmap, tid)
         push!(smap, type_state[tid])
         push!(mmap, type_mech[tid])
@@ -803,8 +929,8 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
         t_decs = collect(Int, incident(type_net, tid, :decision_variable))
         for dB in t_decs
             dname = length(t_decs) == 1 ? nname :
-                    Symbol(nname, "_", decision_name(type_net, dB))
-            d = add_decision!(S, v; name=dname)
+                Symbol(nname, "_", decision_name(type_net, dB))
+            d = add_decision!(S, v; name = dname)
             push!(dmap, dB)
             push!(get!(decs_by_type, dB, Int[]), d)
             node_dec[(v, dB)] = d
@@ -830,8 +956,8 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
     for eB in parts(type_net, :Input)
         src_t = subpart(type_net, eB, :input_variable)
         tgt_t = target(type_net, subpart(type_net, eB, :input_mechanism))
-        edge_pairs = Tuple{Int,Int}[]
-        seen = Set{Tuple{Int,Int}}()
+        edge_pairs = Tuple{Int, Int}[]
+        seen = Set{Tuple{Int, Int}}()
         push_e! = (u, v) -> begin
             if !((u, v) in seen)
                 push!(seen, (u, v))
@@ -860,7 +986,7 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
             end
         else
             for u in get(nodes_by_type, src_t, Int[]), v in
-                                                       get(nodes_by_type, tgt_t, Int[])
+                    get(nodes_by_type, tgt_t, Int[])
 
                 push_e!(u, v)
             end
@@ -877,8 +1003,8 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
         src_t = subpart(type_net, eB, :information_variable)
         tgt_dB = subpart(type_net, eB, :information_decision)
         tgt_t = decision_variable(type_net, tgt_dB)
-        edge_pairs = Tuple{Int,Int}[]  # (src_var_id, tgt_dec_id)
-        seen = Set{Tuple{Int,Int}}()
+        edge_pairs = Tuple{Int, Int}[]  # (src_var_id, tgt_dec_id)
+        seen = Set{Tuple{Int, Int}}()
         push_e! = (u, d) -> begin
             if !((u, d) in seen)
                 push!(seen, (u, d))
@@ -907,14 +1033,14 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
             end
             if no_forgetting && decision_order === :sequential && src_t == local_tid
                 for i in 1:(length(local_node_ids) - 1),
-                    j in (i + 1):length(local_node_ids)
+                        j in (i + 1):length(local_node_ids)
                     u, v = local_node_ids[i], local_node_ids[j]
                     haskey(node_dec, (v, tgt_dB)) && push_e!(u, node_dec[(v, tgt_dB)])
                 end
             end
         else
             for u in get(nodes_by_type, src_t, Int[]), d in
-                                                       get(decs_by_type, tgt_dB, Int[])
+                    get(decs_by_type, tgt_dB, Int[])
 
                 push_e!(u, d)
             end
@@ -929,16 +1055,18 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
     for eB in parts(type_net, :UtilityInput)
         src_t = subpart(type_net, eB, :utility_variable)
         tgt_uB = subpart(type_net, eB, :utility_node)
-        edge_pairs = Tuple{Int,Int}[]  # (src_var_id, tgt_util_id)
-        seen = Set{Tuple{Int,Int}}()
+        edge_pairs = Tuple{Int, Int}[]  # (src_var_id, tgt_util_id)
+        seen = Set{Tuple{Int, Int}}()
         push_e! = (v, u) -> begin
             if !((v, u) in seen)
                 push!(seen, (v, u))
                 push!(edge_pairs, (v, u))
             end
         end
-        same_owner = any(haskey(node_util, (v, tgt_uB))
-                         for v in get(nodes_by_type, src_t, Int[]))
+        same_owner = any(
+            haskey(node_util, (v, tgt_uB))
+                for v in get(nodes_by_type, src_t, Int[])
+        )
         if haskey(util_by_eid, eB)
             if same_owner && self_coupling
                 for v in get(nodes_by_type, src_t, Int[])
@@ -961,7 +1089,7 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
             end
         else
             for v in get(nodes_by_type, src_t, Int[]),
-                u in get(utils_by_type, tgt_uB, Int[])
+                    u in get(utils_by_type, tgt_uB, Int[])
                 push_e!(v, u)
             end
         end
@@ -975,8 +1103,8 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
     for pB in parts(type_net, :DecisionPrecedence)
         e_dB = subpart(type_net, pB, :earlier)
         l_dB = subpart(type_net, pB, :later)
-        edge_pairs = Tuple{Int,Int}[]
-        seen = Set{Tuple{Int,Int}}()
+        edge_pairs = Tuple{Int, Int}[]
+        seen = Set{Tuple{Int, Int}}()
         push_p! = (d1, d2) -> begin
             if !((d1, d2) in seen)
                 push!(seen, (d1, d2))
@@ -988,7 +1116,7 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
                 push_p!(d, d)
             end
             if decision_order === :sequential &&
-               decision_variable(type_net, e_dB) == local_tid
+                    decision_variable(type_net, e_dB) == local_tid
                 # When a dedicated :prec_sequential edge exists, put cross-stratum order
                 # only on it; otherwise place the linear chain on this self-precedence edge.
                 seq_id = get(edge_maps.precedence, :prec_sequential, nothing)
@@ -1012,11 +1140,15 @@ function stratum_influence_diagram(strata::AbstractVector{Symbol},
         end
     end
 
-    f = ACSetTransformation((Variable=vmap, State=smap, Mechanism=mmap, Input=imap,
-                             Decision=dmap, InformationInput=infomap, Utility=umap,
-                             UtilityInput=uimap, DecisionPrecedence=pmap),
-                            unlabel_influence_diagram(S),
-                            unlabel_influence_diagram(type_net))
+    f = ACSetTransformation(
+        (
+            Variable = vmap, State = smap, Mechanism = mmap, Input = imap,
+            Decision = dmap, InformationInput = infomap, Utility = umap,
+            UtilityInput = uimap, DecisionPrecedence = pmap,
+        ),
+        unlabel_influence_diagram(S),
+        unlabel_influence_diagram(type_net)
+    )
     return TypedInfluenceDiagram(S, type_net, f)
 end
 
@@ -1042,26 +1174,30 @@ Result of `stratify` on an `InfluenceDiagram` or [`OpenInfluenceDiagram`](@ref):
 - `utility_map`: `(base_utility, stratum_node) => strat_utility_name`;
 - `sep`: separator string used when forming stratified names.
 """
-struct StratifiedInfluenceDiagram{D<:Union{InfluenceDiagram,OpenInfluenceDiagram},L,
-                                  P1<:ACSetTransformation,P2<:ACSetTransformation}
+struct StratifiedInfluenceDiagram{
+        D <: Union{InfluenceDiagram, OpenInfluenceDiagram}, L,
+        P1 <: ACSetTransformation, P2 <: ACSetTransformation,
+    }
     diagram::D
     pullback_cone::L
     proj1::P1
     proj2::P2
     type_net::InfluenceDiagram
-    variable_map::Dict{Tuple{Symbol,Symbol},Symbol}
-    mechanism_map::Dict{Tuple{Symbol,Symbol},Symbol}
-    decision_map::Dict{Tuple{Symbol,Symbol},Symbol}
-    utility_map::Dict{Tuple{Symbol,Symbol},Symbol}
+    variable_map::Dict{Tuple{Symbol, Symbol}, Symbol}
+    mechanism_map::Dict{Tuple{Symbol, Symbol}, Symbol}
+    decision_map::Dict{Tuple{Symbol, Symbol}, Symbol}
+    utility_map::Dict{Tuple{Symbol, Symbol}, Symbol}
     sep::String
 end
 
 function Base.show(io::IO, s::StratifiedInfluenceDiagram)
     id = _base_id(s.diagram)
     kind = s.diagram isa OpenInfluenceDiagram ? "OpenInfluenceDiagram" : "InfluenceDiagram"
-    return print(io, "StratifiedInfluenceDiagram(", kind, ": ", nparts(id, :Variable),
-                 " variables, ", nparts(id, :Mechanism), " mechanisms, ",
-                 nparts(id, :Decision), " decisions, ", nparts(id, :Utility), " utilities)")
+    return print(
+        io, "StratifiedInfluenceDiagram(", kind, ": ", nparts(id, :Variable),
+        " variables, ", nparts(id, :Mechanism), " mechanisms, ",
+        nparts(id, :Decision), " decisions, ", nparts(id, :Utility), " utilities)"
+    )
 end
 
 """
@@ -1100,8 +1236,10 @@ additive utilities (via [`lift_utilities`](@ref)) are lifted in one call, return
 to apply `with_no_forgetting` to the stratified model so that
 `DecisionVariableElimination` can solve multi-stratum decisions directly.
 """
-function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
-                  sep::AbstractString="_", validate::Bool=true, collapse_shared::Bool=true)
+function stratify(
+        model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
+        sep::AbstractString = "_", validate::Bool = true, collapse_shared::Bool = true
+    )
     codom(model.type_map) == codom(strata.type_map) ||
         throw(ArgumentError("stratify: model and strata must share the same structural type_net"))
     cat = infer_acset_cat(codom(model.type_map))
@@ -1132,12 +1270,16 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
 
     strata_vtypes = _comp_vec(strata.type_map, :Variable)
     singleton_vtypes = collapse_shared ?
-                       _singleton_types(strata_vtypes, nparts(type_net, :Variable),
-                                        variable_names(type_net)) : Set{Int}()
+        _singleton_types(
+            strata_vtypes, nparts(type_net, :Variable),
+            variable_names(type_net)
+        ) : Set{Int}()
     strata_utypes = _comp_vec(strata.type_map, :Utility)
     singleton_utypes = collapse_shared ?
-                       _singleton_types(strata_utypes, nparts(type_net, :Utility),
-                                        utility_names(type_net)) : Set{Int}()
+        _singleton_types(
+            strata_utypes, nparts(type_net, :Utility),
+            utility_names(type_net)
+        ) : Set{Int}()
 
     # 1. Variables
     nV = nparts(P, :Variable)
@@ -1146,45 +1288,53 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
     for v in 1:nV
         sv = p2_V[v]
         var_collapsed[v] = strata_vtypes[sv] in singleton_vtypes
-        var_names[v] = _strat_var_name(variable_name(base_id, p1_V[v]),
-                                       variable_name(strata_id, sv), sep_str,
-                                       var_collapsed[v])
+        var_names[v] = _strat_var_name(
+            variable_name(base_id, p1_V[v]),
+            variable_name(strata_id, sv), sep_str,
+            var_collapsed[v]
+        )
     end
     if collapse_shared && allunique(variable_names(base_id)) && !allunique(var_names)
-        counts = Dict{Symbol,Int}()
+        counts = Dict{Symbol, Int}()
         for nm in var_names
             counts[nm] = get(counts, nm, 0) + 1
         end
         for v in 1:nV
             if var_collapsed[v] && counts[var_names[v]] > 1
                 var_collapsed[v] = false
-                var_names[v] = Symbol(variable_name(base_id, p1_V[v]), sep_str,
-                                      variable_name(strata_id, p2_V[v]))
+                var_names[v] = Symbol(
+                    variable_name(base_id, p1_V[v]), sep_str,
+                    variable_name(strata_id, p2_V[v])
+                )
             end
         end
     end
 
     strat_id = InfluenceDiagram()
-    variable_map = Dict{Tuple{Symbol,Symbol},Symbol}()
+    variable_map = Dict{Tuple{Symbol, Symbol}, Symbol}()
     for v in 1:nV
         v1, v2 = p1_V[v], p2_V[v]
-        add_part!(strat_id, :Variable; variable_name=var_names[v],
-                  space_ref=subpart(base_id, v1, :space_ref))
+        add_part!(
+            strat_id, :Variable; variable_name = var_names[v],
+            space_ref = subpart(base_id, v1, :space_ref)
+        )
         variable_map[(variable_name(base_id, v1), variable_name(strata_id, v2))] = var_names[v]
     end
 
     # 2. States
     for s in 1:nparts(P, :State)
         s1 = p1_S[s]
-        add_part!(strat_id, :State; state_variable=subpart(P, s, :state_variable),
-                  state_name=subpart(base_id, s1, :state_name),
-                  state_position=subpart(base_id, s1, :state_position))
+        add_part!(
+            strat_id, :State; state_variable = subpart(P, s, :state_variable),
+            state_name = subpart(base_id, s1, :state_name),
+            state_position = subpart(base_id, s1, :state_position)
+        )
     end
     for v in 1:nV
         sids = collect(incident(strat_id, v, :state_variable))
         positions = sort(Int[subpart(strat_id, s, :state_position) for s in sids])
         if positions != 1:length(sids)
-            sort!(sids; by=s -> (subpart(strat_id, s, :state_position), s))
+            sort!(sids; by = s -> (subpart(strat_id, s, :state_position), s))
             for (pos, s) in enumerate(sids)
                 set_subpart!(strat_id, s, :state_position, pos)
             end
@@ -1193,18 +1343,22 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
 
     # 3. Mechanisms
     nM = nparts(P, :Mechanism)
-    mechanism_map = Dict{Tuple{Symbol,Symbol},Symbol}()
+    mechanism_map = Dict{Tuple{Symbol, Symbol}, Symbol}()
     for m in 1:nM
         m1, m2 = p1_M[m], p2_M[m]
         tv = subpart(P, m, :target)
         base_vname = variable_name(base_id, p1_V[tv])
         base_mname = mechanism_name(base_id, m1)
         stratum_name = variable_name(strata_id, p2_V[tv])
-        mname = _strat_mech_name(base_mname, base_vname, var_names[tv], stratum_name,
-                                 sep_str, var_collapsed[tv])
-        kref = _strat_ref(subpart(base_id, m1, :kernel_ref), stratum_name, sep_str,
-                          var_collapsed[tv])
-        add_part!(strat_id, :Mechanism; target=tv, mechanism_name=mname, kernel_ref=kref)
+        mname = _strat_mech_name(
+            base_mname, base_vname, var_names[tv], stratum_name,
+            sep_str, var_collapsed[tv]
+        )
+        kref = _strat_ref(
+            subpart(base_id, m1, :kernel_ref), stratum_name, sep_str,
+            var_collapsed[tv]
+        )
+        add_part!(strat_id, :Mechanism; target = tv, mechanism_name = mname, kernel_ref = kref)
         mechanism_map[(base_mname, variable_name(strata_id, target(strata_id, m2)))] = mname
     end
 
@@ -1214,23 +1368,29 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
     for m in 1:nM
         eids = collect(incident(P, m, :input_mechanism))
         tgt_stratum = p2_V[subpart(P, m, :target)]
-        sort!(eids;
-              by=e -> (subpart(base_id, p1_I[e], :input_position),
-                       p2_V[subpart(P, e, :input_variable)] == tgt_stratum ? 0 : 1,
-                       p2_V[subpart(P, e, :input_variable)],
-                       subpart(strata_id, p2_I[e], :input_position), e))
+        sort!(
+            eids;
+            by = e -> (
+                subpart(base_id, p1_I[e], :input_position),
+                p2_V[subpart(P, e, :input_variable)] == tgt_stratum ? 0 : 1,
+                p2_V[subpart(P, e, :input_variable)],
+                subpart(strata_id, p2_I[e], :input_position), e,
+            )
+        )
         for (pos, e) in enumerate(eids)
             in_pos[e] = pos
         end
     end
     for e in 1:nI
-        add_part!(strat_id, :Input; input_mechanism=subpart(P, e, :input_mechanism),
-                  input_variable=subpart(P, e, :input_variable), input_position=in_pos[e])
+        add_part!(
+            strat_id, :Input; input_mechanism = subpart(P, e, :input_mechanism),
+            input_variable = subpart(P, e, :input_variable), input_position = in_pos[e]
+        )
     end
 
     # 5. Decisions
     nD = nparts(P, :Decision)
-    decision_map = Dict{Tuple{Symbol,Symbol},Symbol}()
+    decision_map = Dict{Tuple{Symbol, Symbol}, Symbol}()
     for d in 1:nD
         d1, d2 = p1_D[d], p2_D[d]
         dv = subpart(P, d, :decision_variable)
@@ -1244,7 +1404,7 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
         else
             Symbol(base_dname, sep_str, stratum_name)
         end
-        add_part!(strat_id, :Decision; decision_variable=dv, decision_name=dname)
+        add_part!(strat_id, :Decision; decision_variable = dv, decision_name = dname)
         decision_map[(base_dname, decision_name(strata_id, d2))] = dname
     end
 
@@ -1254,20 +1414,26 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
     for d in 1:nD
         eids = collect(incident(P, d, :information_decision))
         tgt_stratum = p2_V[subpart(P, d, :decision_variable)]
-        sort!(eids;
-              by=e -> (subpart(base_id, p1_Info[e], :information_position),
-                       p2_V[subpart(P, e, :information_variable)] == tgt_stratum ? 0 : 1,
-                       p2_V[subpart(P, e, :information_variable)],
-                       subpart(strata_id, p2_Info[e], :information_position), e))
+        sort!(
+            eids;
+            by = e -> (
+                subpart(base_id, p1_Info[e], :information_position),
+                p2_V[subpart(P, e, :information_variable)] == tgt_stratum ? 0 : 1,
+                p2_V[subpart(P, e, :information_variable)],
+                subpart(strata_id, p2_Info[e], :information_position), e,
+            )
+        )
         for (pos, e) in enumerate(eids)
             info_pos[e] = pos
         end
     end
     for e in 1:nInfo
-        add_part!(strat_id, :InformationInput;
-                  information_decision=subpart(P, e, :information_decision),
-                  information_variable=subpart(P, e, :information_variable),
-                  information_position=info_pos[e])
+        add_part!(
+            strat_id, :InformationInput;
+            information_decision = subpart(P, e, :information_decision),
+            information_variable = subpart(P, e, :information_variable),
+            information_position = info_pos[e]
+        )
     end
 
     # 7. Utilities
@@ -1277,31 +1443,37 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
     for u in 1:nU
         u1, u2 = p1_U[u], p2_U[u]
         util_collapsed[u] = strata_utypes[u2] in singleton_utypes
-        util_names[u] = _strat_var_name(utility_name(base_id, u1),
-                                        utility_name(strata_id, u2), sep_str,
-                                        util_collapsed[u])
+        util_names[u] = _strat_var_name(
+            utility_name(base_id, u1),
+            utility_name(strata_id, u2), sep_str,
+            util_collapsed[u]
+        )
     end
     if collapse_shared && allunique(utility_names(base_id)) && !allunique(util_names)
-        counts = Dict{Symbol,Int}()
+        counts = Dict{Symbol, Int}()
         for nm in util_names
             counts[nm] = get(counts, nm, 0) + 1
         end
         for u in 1:nU
             if util_collapsed[u] && counts[util_names[u]] > 1
                 util_collapsed[u] = false
-                util_names[u] = Symbol(utility_name(base_id, p1_U[u]), sep_str,
-                                       utility_name(strata_id, p2_U[u]))
+                util_names[u] = Symbol(
+                    utility_name(base_id, p1_U[u]), sep_str,
+                    utility_name(strata_id, p2_U[u])
+                )
             end
         end
     end
 
-    utility_map = Dict{Tuple{Symbol,Symbol},Symbol}()
+    utility_map = Dict{Tuple{Symbol, Symbol}, Symbol}()
     for u in 1:nU
         u1, u2 = p1_U[u], p2_U[u]
         stratum_uname = utility_name(strata_id, u2)
-        uref = _strat_ref(subpart(base_id, u1, :utility_ref), stratum_uname, sep_str,
-                          util_collapsed[u])
-        add_part!(strat_id, :Utility; utility_name=util_names[u], utility_ref=uref)
+        uref = _strat_ref(
+            subpart(base_id, u1, :utility_ref), stratum_uname, sep_str,
+            util_collapsed[u]
+        )
+        add_part!(strat_id, :Utility; utility_name = util_names[u], utility_ref = uref)
         utility_map[(utility_name(base_id, u1), stratum_uname)] = util_names[u]
     end
 
@@ -1311,51 +1483,67 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
     for u in 1:nU
         eids = collect(incident(P, u, :utility_node))
         u_stratum_name = utility_name(strata_id, p2_U[u])
-        sort!(eids;
-              by=e -> (subpart(base_id, p1_UI[e], :utility_position),
-                       variable_name(strata_id, p2_V[subpart(P, e, :utility_variable)]) ==
-                       u_stratum_name ? 0 : 1,
-                       p2_V[subpart(P, e, :utility_variable)],
-                       subpart(strata_id, p2_UI[e], :utility_position), e))
+        sort!(
+            eids;
+            by = e -> (
+                subpart(base_id, p1_UI[e], :utility_position),
+                variable_name(strata_id, p2_V[subpart(P, e, :utility_variable)]) ==
+                    u_stratum_name ? 0 : 1,
+                p2_V[subpart(P, e, :utility_variable)],
+                subpart(strata_id, p2_UI[e], :utility_position), e,
+            )
+        )
         for (pos, e) in enumerate(eids)
             ui_pos[e] = pos
         end
     end
     for e in 1:nUI
-        add_part!(strat_id, :UtilityInput; utility_node=subpart(P, e, :utility_node),
-                  utility_variable=subpart(P, e, :utility_variable),
-                  utility_position=ui_pos[e])
+        add_part!(
+            strat_id, :UtilityInput; utility_node = subpart(P, e, :utility_node),
+            utility_variable = subpart(P, e, :utility_variable),
+            utility_position = ui_pos[e]
+        )
     end
 
     # 9. DecisionPrecedence
     for p in 1:nparts(P, :DecisionPrecedence)
-        add_part!(strat_id, :DecisionPrecedence; earlier=subpart(P, p, :earlier),
-                  later=subpart(P, p, :later))
+        add_part!(
+            strat_id, :DecisionPrecedence; earlier = subpart(P, p, :earlier),
+            later = subpart(P, p, :later)
+        )
     end
 
     if model.diagram isa OpenInfluenceDiagram
         strata_order = collect(parts(strata_id, :Variable))
-        in_ids, in_base_pos = _lift_foot_ids(nV, p1_V, p2_V, input_variables(model.diagram),
-                                             strata_order)
-        out_ids, out_base_pos = _lift_foot_ids(nV, p1_V, p2_V,
-                                               output_variables(model.diagram),
-                                               strata_order)
+        in_ids, in_base_pos = _lift_foot_ids(
+            nV, p1_V, p2_V, input_variables(model.diagram),
+            strata_order
+        )
+        out_ids, out_base_pos = _lift_foot_ids(
+            nV, p1_V, p2_V,
+            output_variables(model.diagram),
+            strata_order
+        )
         base_in_obs = input_observability(model.diagram)
         base_out_obs = output_observability(model.diagram)
         in_flags = Symbol[base_in_obs[i] for i in in_base_pos]
         out_flags = Symbol[base_out_obs[i] for i in out_base_pos]
         commutes = force(compose[cat](proj1, model.type_map)) ==
-                   force(compose[cat](proj2, strata.type_map))
-        ev = IDEvent(:stratify, :pullback, variable_names(strata_id);
-                     witness=(base_summary=_diagram_summary(base_id),
-                              strata_summary=_diagram_summary(strata_id),
-                              pullback_summary=_diagram_summary(strat_id),
-                              commutes=commutes,
-                              inputs=Symbol[variable_name(strat_id, v) for v in in_ids],
-                              outputs=Symbol[variable_name(strat_id, v) for v in out_ids]),
-                     note="stratified via 9-sort Catlab pullback")
+            force(compose[cat](proj2, strata.type_map))
+        ev = IDEvent(
+            :stratify, :pullback, variable_names(strata_id);
+            witness = (
+                base_summary = _diagram_summary(base_id),
+                strata_summary = _diagram_summary(strata_id),
+                pullback_summary = _diagram_summary(strat_id),
+                commutes = commutes,
+                inputs = Symbol[variable_name(strat_id, v) for v in in_ids],
+                outputs = Symbol[variable_name(strat_id, v) for v in out_ids],
+            ),
+            note = "stratified via 9-sort Catlab pullback"
+        )
         hist = vcat(history(model.diagram), [ev])
-        strat_revealed = Set{Tuple{Int,Int}}()
+        strat_revealed = Set{Tuple{Int, Int}}()
         if !isempty(model.diagram.revealed_reads)
             hidden_s = _hidden_input_set(in_ids, in_flags)
             for d in 1:nD, v in decision_information(strat_id, d)
@@ -1364,83 +1552,125 @@ function stratify(model::TypedInfluenceDiagram, strata::TypedInfluenceDiagram;
                     push!(strat_revealed, (d, v))
             end
         end
-        out_open = OpenInfluenceDiagram(_cospan(strat_id, in_ids, out_ids), in_flags,
-                                        out_flags, hist, strat_revealed)
+        out_open = OpenInfluenceDiagram(
+            _cospan(strat_id, in_ids, out_ids), in_flags,
+            out_flags, hist, strat_revealed
+        )
         validate &&
-            BayesianNetworks.validate(out_open;
-                                      unique_names=_unique_named(base_id) &&
-                                                   _unique_named(strata_id))
-        return StratifiedInfluenceDiagram(out_open, pb, proj1, proj2, type_net,
-                                          variable_map, mechanism_map, decision_map,
-                                          utility_map, sep_str)
+            BayesianNetworks.validate(
+            out_open;
+            unique_names = _unique_named(base_id) &&
+                _unique_named(strata_id)
+        )
+        return StratifiedInfluenceDiagram(
+            out_open, pb, proj1, proj2, type_net,
+            variable_map, mechanism_map, decision_map,
+            utility_map, sep_str
+        )
     end
 
     if validate
-        base_closed = all(v -> has_mechanism(base_id, v) || is_decision(base_id, v),
-                          variables(base_id))
-        BayesianNetworks.validate(strat_id; closed=base_closed,
-                                  unique_names=_unique_named(base_id) &&
-                                               _unique_named(strata_id))
+        base_closed = all(
+            v -> has_mechanism(base_id, v) || is_decision(base_id, v),
+            variables(base_id)
+        )
+        BayesianNetworks.validate(
+            strat_id; closed = base_closed,
+            unique_names = _unique_named(base_id) &&
+                _unique_named(strata_id)
+        )
     end
-    return StratifiedInfluenceDiagram(strat_id, pb, proj1, proj2, type_net, variable_map,
-                                      mechanism_map, decision_map, utility_map, sep_str)
+    return StratifiedInfluenceDiagram(
+        strat_id, pb, proj1, proj2, type_net, variable_map,
+        mechanism_map, decision_map, utility_map, sep_str
+    )
 end
 
-function stratify(diag::Union{InfluenceDiagram,OpenInfluenceDiagram},
-                  strata::TypedInfluenceDiagram, type_map::ACSetTransformation;
-                  sep::AbstractString="_", validate::Bool=true, collapse_shared::Bool=true)
-    return stratify(TypedInfluenceDiagram(diag, strata.type_net, type_map), strata; sep=sep,
-                    validate=validate, collapse_shared=collapse_shared)
+function stratify(
+        diag::Union{InfluenceDiagram, OpenInfluenceDiagram},
+        strata::TypedInfluenceDiagram, type_map::ACSetTransformation;
+        sep::AbstractString = "_", validate::Bool = true, collapse_shared::Bool = true
+    )
+    return stratify(
+        TypedInfluenceDiagram(diag, strata.type_net, type_map), strata; sep = sep,
+        validate = validate, collapse_shared = collapse_shared
+    )
 end
 
-function stratify(diag::Union{InfluenceDiagram,OpenInfluenceDiagram},
-                  strata::TypedInfluenceDiagram, type_spec::NamedTuple;
-                  sep::AbstractString="_", validate::Bool=true, collapse_shared::Bool=true)
-    tm = typed_influence_diagram(diag, strata.type_net;
-                                 variable_types=get(type_spec, :variable_types,
-                                                    Dict{Symbol,Symbol}()),
-                                 input_types=get(type_spec, :input_types, Dict()),
-                                 decision_types=get(type_spec, :decision_types,
-                                                    Dict{Symbol,Symbol}()),
-                                 info_types=get(type_spec, :info_types, Dict()),
-                                 utility_types=get(type_spec, :utility_types,
-                                                   Dict{Symbol,Symbol}()),
-                                 utility_input_types=get(type_spec, :utility_input_types,
-                                                         Dict()),
-                                 precedence_types=get(type_spec, :precedence_types, Dict()),
-                                 default_variable_type=get(type_spec,
-                                                           :default_variable_type, nothing),
-                                 default_edge_type=get(type_spec, :default_edge_type,
-                                                       nothing))
-    return stratify(tm, strata; sep=sep, validate=validate,
-                    collapse_shared=collapse_shared)
+function stratify(
+        diag::Union{InfluenceDiagram, OpenInfluenceDiagram},
+        strata::TypedInfluenceDiagram, type_spec::NamedTuple;
+        sep::AbstractString = "_", validate::Bool = true, collapse_shared::Bool = true
+    )
+    tm = typed_influence_diagram(
+        diag, strata.type_net;
+        variable_types = get(
+            type_spec, :variable_types,
+            Dict{Symbol, Symbol}()
+        ),
+        input_types = get(type_spec, :input_types, Dict()),
+        decision_types = get(
+            type_spec, :decision_types,
+            Dict{Symbol, Symbol}()
+        ),
+        info_types = get(type_spec, :info_types, Dict()),
+        utility_types = get(
+            type_spec, :utility_types,
+            Dict{Symbol, Symbol}()
+        ),
+        utility_input_types = get(
+            type_spec, :utility_input_types,
+            Dict()
+        ),
+        precedence_types = get(type_spec, :precedence_types, Dict()),
+        default_variable_type = get(
+            type_spec,
+            :default_variable_type, nothing
+        ),
+        default_edge_type = get(
+            type_spec, :default_edge_type,
+            nothing
+        )
+    )
+    return stratify(
+        tm, strata; sep = sep, validate = validate,
+        collapse_shared = collapse_shared
+    )
 end
 
-function stratify(diag::Union{InfluenceDiagram,OpenInfluenceDiagram},
-                  strata::TypedInfluenceDiagram, type_spec::AbstractDict;
-                  sep::AbstractString="_", validate::Bool=true, collapse_shared::Bool=true)
+function stratify(
+        diag::Union{InfluenceDiagram, OpenInfluenceDiagram},
+        strata::TypedInfluenceDiagram, type_spec::AbstractDict;
+        sep::AbstractString = "_", validate::Bool = true, collapse_shared::Bool = true
+    )
     K = keytype(type_spec)
     if K <: Pair || (K === Any && !isempty(type_spec) && first(keys(type_spec)) isa Pair)
-        tm = typed_influence_diagram(diag, strata.type_net; input_types=type_spec)
+        tm = typed_influence_diagram(diag, strata.type_net; input_types = type_spec)
     else
-        tm = typed_influence_diagram(diag, strata.type_net; variable_types=type_spec)
+        tm = typed_influence_diagram(diag, strata.type_net; variable_types = type_spec)
     end
-    return stratify(tm, strata; sep=sep, validate=validate,
-                    collapse_shared=collapse_shared)
+    return stratify(
+        tm, strata; sep = sep, validate = validate,
+        collapse_shared = collapse_shared
+    )
 end
 
-function stratify(diag::Union{InfluenceDiagram,OpenInfluenceDiagram},
-                  strata::AbstractVector{Symbol};
-                  coupled_edges::AbstractVector{<:Pair{Symbol,Symbol}}=Pair{Symbol,Symbol}[],
-                  coupling::AbstractVector{<:Pair{Symbol,Symbol}}=Pair{Symbol,Symbol}[],
-                  info_coupled_edges::AbstractVector{<:Pair{Symbol,Symbol}}=Pair{Symbol,
-                                                                                 Symbol}[],
-                  info_coupling::AbstractVector{<:Pair{Symbol,Symbol}}=Pair{Symbol,Symbol}[],
-                  shared_variables::AbstractVector{Symbol}=Symbol[],
-                  shared_utilities::AbstractVector{Symbol}=Symbol[],
-                  decision_order::Symbol=:sequential, sep::AbstractString="_",
-                  validate::Bool=true, collapse_shared::Bool=true,
-                  self_coupling::Bool=true)
+function stratify(
+        diag::Union{InfluenceDiagram, OpenInfluenceDiagram},
+        strata::AbstractVector{Symbol};
+        coupled_edges::AbstractVector{<:Pair{Symbol, Symbol}} = Pair{Symbol, Symbol}[],
+        coupling::AbstractVector{<:Pair{Symbol, Symbol}} = Pair{Symbol, Symbol}[],
+        info_coupled_edges::AbstractVector{<:Pair{Symbol, Symbol}} = Pair{
+            Symbol,
+            Symbol,
+        }[],
+        info_coupling::AbstractVector{<:Pair{Symbol, Symbol}} = Pair{Symbol, Symbol}[],
+        shared_variables::AbstractVector{Symbol} = Symbol[],
+        shared_utilities::AbstractVector{Symbol} = Symbol[],
+        decision_order::Symbol = :sequential, sep::AbstractString = "_",
+        validate::Bool = true, collapse_shared::Bool = true,
+        self_coupling::Bool = true
+    )
     isempty(strata) && throw(ArgumentError("stratify: strata must be non-empty"))
     allunique(strata) ||
         throw(ArgumentError("stratify: strata names must be unique, got $(collect(strata))"))
@@ -1457,7 +1687,7 @@ function stratify(diag::Union{InfluenceDiagram,OpenInfluenceDiagram},
     has_info_coupled = !isempty(info_coupled_edges) || !isempty(info_coupling)
 
     vtypes = has_shared ? [:local, :regional] : [:local]
-    etypes = Pair{Symbol,Pair{Symbol,Symbol}}[:within => (:local => :local)]
+    etypes = Pair{Symbol, Pair{Symbol, Symbol}}[:within => (:local => :local)]
     has_coupled && push!(etypes, :coupled => (:local => :local))
     if has_shared
         push!(etypes, :regional_within => (:regional => :regional))
@@ -1465,7 +1695,7 @@ function stratify(diag::Union{InfluenceDiagram,OpenInfluenceDiagram},
         push!(etypes, :local_to_regional => (:local => :regional))
     end
 
-    info_etypes = Pair{Symbol,Pair{Symbol,Symbol}}[:within => (:local => :local)]
+    info_etypes = Pair{Symbol, Pair{Symbol, Symbol}}[:within => (:local => :local)]
     has_info_coupled && push!(info_etypes, :info_coupled => (:local => :local))
     if has_shared
         push!(info_etypes, :regional_within => (:regional => :regional))
@@ -1473,67 +1703,97 @@ function stratify(diag::Union{InfluenceDiagram,OpenInfluenceDiagram},
         push!(info_etypes, :local_to_regional => (:local => :regional))
     end
 
-    prec_etypes = Pair{Symbol,Pair{Symbol,Symbol}}[:prec_within => (:local => :local),
-                                                   :prec_sequential => (:local => :local)]
+    prec_etypes = Pair{Symbol, Pair{Symbol, Symbol}}[
+        :prec_within => (:local => :local),
+        :prec_sequential => (:local => :local),
+    ]
     if has_shared
         push!(prec_etypes, :prec_within_regional => (:regional => :regional))
         push!(prec_etypes, :prec_regional_to_local => (:regional => :local))
         push!(prec_etypes, :prec_local_to_regional => (:local => :regional))
     end
 
-    type_net = id_type_net(; variable_types=vtypes, edge_types=etypes,
-                           info_edge_types=info_etypes, precedence_types=prec_etypes)
+    type_net = id_type_net(;
+        variable_types = vtypes, edge_types = etypes,
+        info_edge_types = info_etypes, precedence_types = prec_etypes
+    )
 
-    var_assign = Dict{Symbol,Symbol}(sv => :regional for sv in shared_variables)
-    in_assign = Dict{Pair{Symbol,Symbol},Symbol}(p => :coupled for p in coupled_edges)
-    info_assign = Dict{Pair{Symbol,Symbol},Symbol}(p => :info_coupled
-                                                   for p in info_coupled_edges)
-    util_assign = Dict{Symbol,Symbol}(su => :regional for su in shared_utilities)
-    typed_model = typed_influence_diagram(diag, type_net; variable_types=var_assign,
-                                          input_types=in_assign, info_types=info_assign,
-                                          utility_types=util_assign,
-                                          default_variable_type=:local,
-                                          default_edge_type=:within)
+    var_assign = Dict{Symbol, Symbol}(sv => :regional for sv in shared_variables)
+    in_assign = Dict{Pair{Symbol, Symbol}, Symbol}(p => :coupled for p in coupled_edges)
+    info_assign = Dict{Pair{Symbol, Symbol}, Symbol}(
+        p => :info_coupled
+            for p in info_coupled_edges
+    )
+    util_assign = Dict{Symbol, Symbol}(su => :regional for su in shared_utilities)
+    typed_model = typed_influence_diagram(
+        diag, type_net; variable_types = var_assign,
+        input_types = in_assign, info_types = info_assign,
+        utility_types = util_assign,
+        default_variable_type = :local,
+        default_edge_type = :within
+    )
 
     c_dict = has_coupled ?
-             Dict{Symbol,Vector{Pair{Symbol,Symbol}}}(:coupled => collect(Pair{Symbol,
-                                                                               Symbol},
-                                                                          coupling)) :
-             Dict{Symbol,Vector{Pair{Symbol,Symbol}}}()
+        Dict{Symbol, Vector{Pair{Symbol, Symbol}}}(
+            :coupled => collect(
+                Pair{
+                    Symbol,
+                    Symbol,
+                },
+                coupling
+            )
+        ) :
+        Dict{Symbol, Vector{Pair{Symbol, Symbol}}}()
     ic_dict = has_info_coupled ?
-              Dict{Symbol,Vector{Pair{Symbol,Symbol}}}(:info_coupled =>
-                                                           collect(Pair{Symbol,
-                                                                        Symbol},
-                                                                   info_coupling)) :
-              Dict{Symbol,Vector{Pair{Symbol,Symbol}}}()
+        Dict{Symbol, Vector{Pair{Symbol, Symbol}}}(
+            :info_coupled =>
+            collect(
+                Pair{
+                    Symbol,
+                    Symbol,
+                },
+                info_coupling
+            )
+        ) :
+        Dict{Symbol, Vector{Pair{Symbol, Symbol}}}()
     shared_nodes = has_shared ?
-                   Pair{Symbol,Symbol}[_fresh_shared_node_name(strata) => :regional] :
-                   Pair{Symbol,Symbol}[]
+        Pair{Symbol, Symbol}[_fresh_shared_node_name(strata) => :regional] :
+        Pair{Symbol, Symbol}[]
 
-    typed_strata = stratum_influence_diagram(strata, type_net; coupling=c_dict,
-                                             info_coupling=ic_dict,
-                                             decision_order=decision_order,
-                                             shared_nodes=shared_nodes, local_type=:local,
-                                             self_coupling=self_coupling)
-    return stratify(typed_model, typed_strata; sep=sep, validate=validate,
-                    collapse_shared=collapse_shared)
+    typed_strata = stratum_influence_diagram(
+        strata, type_net; coupling = c_dict,
+        info_coupling = ic_dict,
+        decision_order = decision_order,
+        shared_nodes = shared_nodes, local_type = :local,
+        self_coupling = self_coupling
+    )
+    return stratify(
+        typed_model, typed_strata; sep = sep, validate = validate,
+        collapse_shared = collapse_shared
+    )
 end
 
 # Kernel and additive utility lifting
 #####################################
 
-function lift_kernels(strat::StratifiedInfluenceDiagram,
-                      kernels::AbstractDict{Symbol,<:FiniteKernel}; kwargs...)
+function lift_kernels(
+        strat::StratifiedInfluenceDiagram,
+        kernels::AbstractDict{Symbol, <:FiniteKernel}; kwargs...
+    )
     return _lift_kernels(_base_id(strat.diagram), strat.variable_map, kernels; kwargs...)
 end
 
-function lift_kernels(strat::StratifiedInfluenceDiagram, m::InfluenceDiagramModel;
-                      kwargs...)
+function lift_kernels(
+        strat::StratifiedInfluenceDiagram, m::InfluenceDiagramModel;
+        kwargs...
+    )
     return lift_kernels(strat, _extract_model_kernels(bayes_model(m)); kwargs...)
 end
 
-function _resolve_utility_weight(base_uname::Symbol, stratum_k::Symbol, strat_uname::Symbol,
-                                 weights)
+function _resolve_utility_weight(
+        base_uname::Symbol, stratum_k::Symbol, strat_uname::Symbol,
+        weights
+    )
     weights === nothing && return 1
     if weights isa Real
         isfinite(weights) ||
@@ -1557,11 +1817,13 @@ function _resolve_utility_weight(base_uname::Symbol, stratum_k::Symbol, strat_un
     return throw(ArgumentError("lift_utilities: unsupported weights type $(typeof(weights))"))
 end
 
-function _resolve_base_utility(base_uname::Symbol, stratum_k::Symbol, strat_uname::Symbol,
-                               utilities::AbstractDict{Symbol,<:AbstractUtility},
-                               per_stratum::AbstractDict)
+function _resolve_base_utility(
+        base_uname::Symbol, stratum_k::Symbol, strat_uname::Symbol,
+        utilities::AbstractDict{Symbol, <:AbstractUtility},
+        per_stratum::AbstractDict
+    )
     if haskey(per_stratum, stratum_k) && per_stratum[stratum_k] isa AbstractDict &&
-       haskey(per_stratum[stratum_k], base_uname)
+            haskey(per_stratum[stratum_k], base_uname)
         return per_stratum[stratum_k][base_uname]
     elseif haskey(per_stratum, (base_uname, stratum_k))
         return per_stratum[(base_uname, stratum_k)]
@@ -1573,10 +1835,12 @@ function _resolve_base_utility(base_uname::Symbol, stratum_k::Symbol, strat_unam
     return throw(MissingUtilityError(base_uname, NoRef()))
 end
 
-function _scale_tabular_utility(axes::Vector{FiniteAxis}, table::AbstractArray{T},
-                                w::Real) where {T<:Real}
+function _scale_tabular_utility(
+        axes::Vector{FiniteAxis}, table::AbstractArray{T},
+        w::Real
+    ) where {T <: Real}
     scaled = w == 1 ? copy(table) : w .* table
-    if T <: Rational && w isa Union{Integer,Rational}
+    if T <: Rational && w isa Union{Integer, Rational}
         S = promote_type(T, typeof(Rational(w)))
         return TabularUtility{S}(axes, convert(Array{S}, scaled))
     end
@@ -1600,15 +1864,21 @@ input table and weight are exact (`Rational` or `Integer`). Because `InfluenceDi
 sums all utility nodes, the total stratified utility is automatically
 `U_strat(x) = Σ_k w_k U_k(x_k)`.
 """
-function lift_utilities(strat::StratifiedInfluenceDiagram,
-                        utilities::AbstractDict{Symbol,<:AbstractUtility}; weights=nothing,
-                        per_stratum::AbstractDict=Dict())
+function lift_utilities(
+        strat::StratifiedInfluenceDiagram,
+        utilities::AbstractDict{Symbol, <:AbstractUtility}; weights = nothing,
+        per_stratum::AbstractDict = Dict()
+    )
     id = _base_id(strat.diagram)
-    rev_var = Dict{Symbol,Tuple{Symbol,Symbol}}(sv => key
-                                                for (key, sv) in strat.variable_map)
-    rev_util = Dict{Symbol,Tuple{Symbol,Symbol}}(su => key
-                                                 for (key, su) in strat.utility_map)
-    out = Dict{Symbol,AbstractUtility}()
+    rev_var = Dict{Symbol, Tuple{Symbol, Symbol}}(
+        sv => key
+            for (key, sv) in strat.variable_map
+    )
+    rev_util = Dict{Symbol, Tuple{Symbol, Symbol}}(
+        su => key
+            for (key, su) in strat.utility_map
+    )
+    out = Dict{Symbol, AbstractUtility}()
 
     for uid in InfluenceDiagrams.utilities(id)
         strat_uname = utility_name(id, uid)
@@ -1616,8 +1886,10 @@ function lift_utilities(strat::StratifiedInfluenceDiagram,
             throw(ArgumentError("lift_utilities: stratified utility :$strat_uname missing from utility_map"))
         base_uname, stratum_k = rev_util[strat_uname]
         w = _resolve_utility_weight(base_uname, stratum_k, strat_uname, weights)
-        base_u = _resolve_base_utility(base_uname, stratum_k, strat_uname, utilities,
-                                       per_stratum)
+        base_u = _resolve_base_utility(
+            base_uname, stratum_k, strat_uname, utilities,
+            per_stratum
+        )
         strat_axes = FiniteAxis[axis(id, v) for v in utility_scope(id, uid)]
         strat_scope_names = Symbol[a.name for a in strat_axes]
 
@@ -1627,8 +1899,10 @@ function lift_utilities(strat::StratifiedInfluenceDiagram,
                 out[strat_uname] = _scale_tabular_utility(strat_axes, base_u.table, w)
             elseif base_u isa FunctionUtility
                 f = base_u.f
-                out[strat_uname] = FunctionUtility(strat_scope_names,
-                                                   (args...) -> w * f(args...))
+                out[strat_uname] = FunctionUtility(
+                    strat_scope_names,
+                    (args...) -> w * f(args...)
+                )
             else
                 throw(ArgumentError("lift_utilities: unsupported utility type $(typeof(base_u))"))
             end
@@ -1636,7 +1910,7 @@ function lift_utilities(strat::StratifiedInfluenceDiagram,
         end
 
         base_scope = scope(base_u)
-        groups = Dict{Symbol,Vector{Int}}()
+        groups = Dict{Symbol, Vector{Int}}()
         for (j, sv) in enumerate(strat_scope_names)
             bv, _ = rev_var[sv]
             push!(get!(groups, bv, Int[]), j)
@@ -1652,13 +1926,13 @@ function lift_utilities(strat::StratifiedInfluenceDiagram,
         perm = Int[only(groups[bv]) for bv in base_scope]
         if base_u isa TabularUtility
             tab = perm == collect(1:length(perm)) ? base_u.table :
-                  permutedims(base_u.table, invperm(perm))
+                permutedims(base_u.table, invperm(perm))
             out[strat_uname] = _scale_tabular_utility(strat_axes, tab, w)
         elseif base_u isa FunctionUtility
             f = base_u.f
             nsc = length(perm)
             lifted_f = perm == collect(1:nsc) ? ((args...) -> w * f(args...)) :
-                       ((args...) -> w * f(ntuple(b -> args[perm[b]], nsc)...))
+                ((args...) -> w * f(ntuple(b -> args[perm[b]], nsc)...))
             out[strat_uname] = FunctionUtility(strat_scope_names, lifted_f)
         else
             throw(ArgumentError("lift_utilities: unsupported utility type $(typeof(base_u))"))
@@ -1667,8 +1941,10 @@ function lift_utilities(strat::StratifiedInfluenceDiagram,
     return out
 end
 
-function lift_utilities(strat::StratifiedInfluenceDiagram, m::InfluenceDiagramModel;
-                        kwargs...)
+function lift_utilities(
+        strat::StratifiedInfluenceDiagram, m::InfluenceDiagramModel;
+        kwargs...
+    )
     return lift_utilities(strat, bound_utilities(m); kwargs...)
 end
 
@@ -1689,14 +1965,16 @@ Stratify `model` (diagram, chance kernels, additive utilities and evidence) and 
 the stratified `InfluenceDiagramModel` (with a `:stratify` `ModelEvent` appended to its
 `history`) and its [`StratifiedInfluenceDiagram`](@ref) pullback witness.
 """
-function stratify_with_witness(model::InfluenceDiagramModel, strata_or_typed, args...;
-                               template::Symbol=:independent,
-                               per_stratum::AbstractDict=Dict(),
-                               utility_per_stratum::AbstractDict=Dict(), weights=nothing,
-                               kernel_weights=nothing, utility_weights=nothing,
-                               pool_fn=nothing, coupling_fn=nothing,
-                               coupling_strength::Real=0.5, no_forgetting::Bool=false,
-                               note::AbstractString="", atol::Real=DEFAULT_ATOL, kwargs...)
+function stratify_with_witness(
+        model::InfluenceDiagramModel, strata_or_typed, args...;
+        template::Symbol = :independent,
+        per_stratum::AbstractDict = Dict(),
+        utility_per_stratum::AbstractDict = Dict(), weights = nothing,
+        kernel_weights = nothing, utility_weights = nothing,
+        pool_fn = nothing, coupling_fn = nothing,
+        coupling_strength::Real = 0.5, no_forgetting::Bool = false,
+        note::AbstractString = "", atol::Real = DEFAULT_ATOL, kwargs...
+    )
     strat = stratify(syntax(model), strata_or_typed, args...; kwargs...)
     strat_id = strat.diagram
     out = InfluenceDiagramModel(strat_id)
@@ -1706,21 +1984,25 @@ function stratify_with_witness(model::InfluenceDiagramModel, strata_or_typed, ar
 
     base_ks = _extract_model_kernels(bayes_model(model))
     if !isempty(base_ks) && has_semantics(model)
-        lifted_ks = lift_kernels(strat, base_ks; template=template, per_stratum=per_stratum,
-                                 weights=kw_eff, pool_fn=pool_fn, coupling_fn=coupling_fn,
-                                 coupling_strength=coupling_strength, atol=atol)
+        lifted_ks = lift_kernels(
+            strat, base_ks; template = template, per_stratum = per_stratum,
+            weights = kw_eff, pool_fn = pool_fn, coupling_fn = coupling_fn,
+            coupling_strength = coupling_strength, atol = atol
+        )
         for mech in mechanisms(strat_id)
             kernel_ref(strat_id, mech) isa PointMassRef && continue
             vname = variable_name(strat_id, target(strat_id, mech))
             haskey(lifted_ks, vname) || continue
-            out = bind_kernel(out, vname => lifted_ks[vname]; atol=atol)
+            out = bind_kernel(out, vname => lifted_ks[vname]; atol = atol)
         end
     end
 
     base_us = bound_utilities(model)
     if !isempty(base_us) && isempty(missing_utilities(model))
-        lifted_us = lift_utilities(strat, base_us; weights=uw_eff,
-                                   per_stratum=utility_per_stratum)
+        lifted_us = lift_utilities(
+            strat, base_us; weights = uw_eff,
+            per_stratum = utility_per_stratum
+        )
         for uid in InfluenceDiagrams.utilities(strat_id)
             uname = utility_name(strat_id, uid)
             haskey(lifted_us, uname) || continue
@@ -1729,11 +2011,11 @@ function stratify_with_witness(model::InfluenceDiagramModel, strata_or_typed, ar
     end
 
     if !isempty(evidence(model))
-        ev_pairs = Pair{Symbol,Symbol}[]
+        ev_pairs = Pair{Symbol, Symbol}[]
         for ((bv, _), sv) in strat.variable_map
             haskey(evidence(model), bv) && push!(ev_pairs, sv => evidence(model)[bv])
         end
-        sort!(ev_pairs; by=first)
+        sort!(ev_pairs; by = first)
         isempty(ev_pairs) || (out = observe(out, ev_pairs))
     end
 
@@ -1742,19 +2024,23 @@ function stratify_with_witness(model::InfluenceDiagramModel, strata_or_typed, ar
     end
 
     default_note = "stratified via 9-sort pullback (template=$(template), " *
-                   "variables=$(nparts(syntax(out), :Variable)), " *
-                   "decisions=$(nparts(syntax(out), :Decision)), " *
-                   "utilities=$(nparts(syntax(out), :Utility)))"
+        "variables=$(nparts(syntax(out), :Variable)), " *
+        "decisions=$(nparts(syntax(out), :Decision)), " *
+        "utilities=$(nparts(syntax(out), :Utility)))"
     ev_note = isempty(note) ? default_note : String(note)
-    ev = ModelEvent(:stratify, :model, nothing, nothing; note=ev_note)
-    bm = BayesModel(bayes_model(out); history=vcat(history(model), [ev]))
-    out = InfluenceDiagramModel(bm; utilities=bound_utilities(out), strategy=strategy(out))
+    ev = ModelEvent(:stratify, :model, nothing, nothing; note = ev_note)
+    bm = BayesModel(bayes_model(out); history = vcat(history(model), [ev]))
+    out = InfluenceDiagramModel(bm; utilities = bound_utilities(out), strategy = strategy(out))
 
-    base_closed = all(v -> has_mechanism(syntax(model), v) || is_decision(syntax(model), v),
-                      variables(syntax(model)))
-    validate(out; closed=base_closed,
-             semantics=has_semantics(model) && isempty(missing_utilities(model)),
-             atol=atol)
+    base_closed = all(
+        v -> has_mechanism(syntax(model), v) || is_decision(syntax(model), v),
+        variables(syntax(model))
+    )
+    validate(
+        out; closed = base_closed,
+        semantics = has_semantics(model) && isempty(missing_utilities(model)),
+        atol = atol
+    )
     return out, strat
 end
 

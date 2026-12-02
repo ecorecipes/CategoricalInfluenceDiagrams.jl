@@ -10,8 +10,10 @@ feet: a foot is a `VariableSpace`, and adding an attribute to its schema would b
 interoperation with `CategoricalBayesianNetworks.jl`, whose feet are the same ACSets.
 """
 
-const InfluenceDiagramCospanObUntyped, InfluenceDiagramCospanUntyped = OpenACSetTypes(InfluenceDiagramUntyped,
-                                                                                      VariableSpaceUntyped)
+const InfluenceDiagramCospanObUntyped, InfluenceDiagramCospanUntyped = OpenACSetTypes(
+    InfluenceDiagramUntyped,
+    VariableSpaceUntyped
+)
 
 @doc """
     InfluenceDiagramCospanObUntyped{Label, Position, Ref}
@@ -37,7 +39,7 @@ Catlab `StructuredCospanOb`, the interface object of the cospan that an
 [`OpenInfluenceDiagram`](@ref) carries. It has no observability; the object of the category
 of open influence diagrams is [`OpenInfluenceDiagramOb`](@ref).
 """
-const InfluenceDiagramCospanOb = InfluenceDiagramCospanObUntyped{Symbol,Int,KernelRef}
+const InfluenceDiagramCospanOb = InfluenceDiagramCospanObUntyped{Symbol, Int, KernelRef}
 
 """
     InfluenceDiagramCospan
@@ -47,7 +49,7 @@ whose apex is an `InfluenceDiagram` and whose feet are `VariableSpace`s, the ana
 `OpenBayesNet`. [`structured_cospan`](@ref) returns the one an
 [`OpenInfluenceDiagram`](@ref) carries.
 """
-const InfluenceDiagramCospan = InfluenceDiagramCospanUntyped{Symbol,Int,KernelRef}
+const InfluenceDiagramCospan = InfluenceDiagramCospanUntyped{Symbol, Int, KernelRef}
 
 _discrete_functor(::Type{StructuredMulticospan{L}}) where {L} = L
 
@@ -88,8 +90,10 @@ or with a number of flags other than the number of variables, raises `ArgumentEr
 struct OpenInfluenceDiagramOb
     space::VariableSpace
     observability::Vector{Symbol}
-    function OpenInfluenceDiagramOb(space::VariableSpace,
-                                    observability::AbstractVector{Symbol})
+    function OpenInfluenceDiagramOb(
+            space::VariableSpace,
+            observability::AbstractVector{Symbol}
+        )
         _check_flags(observability, nparts(space, :Variable), "interface")
         return new(space, collect(Symbol, observability))
     end
@@ -102,8 +106,10 @@ end
 # Hashes the names and flags only, which equal interfaces share, so that `hash` agrees with
 # `==` whatever the ACSet's own hash.
 function Base.hash(a::OpenInfluenceDiagramOb, h::UInt)
-    return hash((variable_names(a.space), a.observability),
-                hash(:OpenInfluenceDiagramOb, h))
+    return hash(
+        (variable_names(a.space), a.observability),
+        hash(:OpenInfluenceDiagramOb, h)
+    )
 end
 
 """
@@ -139,9 +145,11 @@ struct IDEvent
     time::DateTime
 end
 
-function IDEvent(kind::Symbol, target::Symbol,
-                 inputs::AbstractVector{Symbol}=Symbol[]; witness=nothing,
-                 note::AbstractString="", time::DateTime=now())
+function IDEvent(
+        kind::Symbol, target::Symbol,
+        inputs::AbstractVector{Symbol} = Symbol[]; witness = nothing,
+        note::AbstractString = "", time::DateTime = now()
+    )
     return IDEvent(kind, target, collect(Symbol, inputs), witness, String(note), time)
 end
 
@@ -168,8 +176,10 @@ function Base.show(io::IO, e::IDEvent)
 end
 
 function _diagram_summary(id::AbstractInfluenceDiagram)
-    return (variables=nparts(id, :Variable), mechanisms=nparts(id, :Mechanism),
-            decisions=nparts(id, :Decision), utilities=nparts(id, :Utility))
+    return (
+        variables = nparts(id, :Variable), mechanisms = nparts(id, :Mechanism),
+        decisions = nparts(id, :Decision), utilities = nparts(id, :Utility),
+    )
 end
 
 """
@@ -204,45 +214,57 @@ only that there is one flag per foot variable and that each is `:observed` or `:
 input foot but was legally revealed internally across an `:observed` boundary before that
 decision read it, preserving strict associativity of `compose`.
 """
-struct OpenInfluenceDiagram{C<:_IDCospan}
+struct OpenInfluenceDiagram{C <: _IDCospan}
     cospan::C
     input_observability::Vector{Symbol}
     output_observability::Vector{Symbol}
     history::Vector{IDEvent}
-    revealed_reads::Set{Tuple{Int,Int}}
-    function OpenInfluenceDiagram(cospan::C, input_observability::AbstractVector{Symbol},
-                                  output_observability::AbstractVector{Symbol},
-                                  history::AbstractVector{IDEvent}=IDEvent[],
-                                  revealed_reads::AbstractSet{Tuple{Int,Int}}=Set{Tuple{Int,
-                                                                                        Int}}()) where {C<:_IDCospan}
+    revealed_reads::Set{Tuple{Int, Int}}
+    function OpenInfluenceDiagram(
+            cospan::C, input_observability::AbstractVector{Symbol},
+            output_observability::AbstractVector{Symbol},
+            history::AbstractVector{IDEvent} = IDEvent[],
+            revealed_reads::AbstractSet{Tuple{Int, Int}} = Set{
+                Tuple{
+                    Int,
+                    Int,
+                },
+            }()
+        ) where {C <: _IDCospan}
         fin, fout = feet(cospan)
         _check_flags(input_observability, nparts(fin, :Variable), "input")
         _check_flags(output_observability, nparts(fout, :Variable), "output")
-        return new{C}(cospan, collect(Symbol, input_observability),
-                      collect(Symbol, output_observability), collect(IDEvent, history),
-                      Set{Tuple{Int,Int}}(revealed_reads))
+        return new{C}(
+            cospan, collect(Symbol, input_observability),
+            collect(Symbol, output_observability), collect(IDEvent, history),
+            Set{Tuple{Int, Int}}(revealed_reads)
+        )
     end
 end
 
 function Base.:(==)(a::OpenInfluenceDiagram, b::OpenInfluenceDiagram)
     return a.cospan == b.cospan && a.input_observability == b.input_observability &&
-           a.output_observability == b.output_observability &&
-           a.revealed_reads == b.revealed_reads
+        a.output_observability == b.output_observability &&
+        a.revealed_reads == b.revealed_reads
 end
 
 # Equal diagrams have equal interface names and flags; hashing those keeps `hash` consistent
 # with `==` without relying on a structural hash of Catlab's cospans.
 function Base.hash(a::OpenInfluenceDiagram, h::UInt)
-    return hash((inputs(a), outputs(a), a.input_observability, a.output_observability),
-                hash(:OpenInfluenceDiagram, h))
+    return hash(
+        (inputs(a), outputs(a), a.input_observability, a.output_observability),
+        hash(:OpenInfluenceDiagram, h)
+    )
 end
 
 # Construction
 ##############
 
 # The structured cospan with feet on the apex variables `in_ids` and `out_ids`, in R-form.
-function _cospan(id::InfluenceDiagram, in_ids::AbstractVector{<:Integer},
-                 out_ids::AbstractVector{<:Integer})
+function _cospan(
+        id::InfluenceDiagram, in_ids::AbstractVector{<:Integer},
+        out_ids::AbstractVector{<:Integer}
+    )
     return InfluenceDiagramCospan(id, _leg(id, in_ids), _leg(id, out_ids))
 end
 
@@ -313,10 +335,12 @@ julia> input_observability(R), output_observability(R)
 ([:hidden], [:observed])
 ```
 """
-function Open(id::InfluenceDiagram; inputs::AbstractVector{Symbol}=Symbol[],
-              outputs::AbstractVector{Symbol}=Symbol[],
-              observed::Union{AbstractVector{Symbol},NamedTuple}=Symbol[],
-              validate::Bool=true)
+function Open(
+        id::InfluenceDiagram; inputs::AbstractVector{Symbol} = Symbol[],
+        outputs::AbstractVector{Symbol} = Symbol[],
+        observed::Union{AbstractVector{Symbol}, NamedTuple} = Symbol[],
+        validate::Bool = true
+    )
     in_flags, out_flags = _observed_flags(observed, inputs, outputs)
     in_ids = [variable_id(id, n) for n in inputs]
     out_ids = [variable_id(id, n) for n in outputs]
@@ -324,10 +348,16 @@ function Open(id::InfluenceDiagram; inputs::AbstractVector{Symbol}=Symbol[],
     out_names = collect(Symbol, outputs)
     obs_in = Symbol[n for (n, f) in zip(in_names, in_flags) if f === :observed]
     obs_out = Symbol[n for (n, f) in zip(out_names, out_flags) if f === :observed]
-    ev = IDEvent(:open, :diagram, in_names;
-                 witness=merge(_diagram_summary(id),
-                               (inputs=in_names, outputs=out_names, observed_inputs=obs_in,
-                                observed_outputs=obs_out)))
+    ev = IDEvent(
+        :open, :diagram, in_names;
+        witness = merge(
+            _diagram_summary(id),
+            (
+                inputs = in_names, outputs = out_names, observed_inputs = obs_in,
+                observed_outputs = obs_out,
+            )
+        )
+    )
     o = OpenInfluenceDiagram(_cospan(id, in_ids, out_ids), in_flags, out_flags, [ev])
     validate && _validate_open(o)
     return o
@@ -349,13 +379,17 @@ function _observed_flags(observed::NamedTuple, inputs, outputs)
     extra = [k for k in keys(observed) if !(k in (:inputs, :outputs))]
     isempty(extra) ||
         throw(ArgumentError("Open: observed has the fields $extra; a named tuple takes only `inputs` and `outputs`"))
-    return (_foot_flags(get(observed, :inputs, Symbol[]), inputs, :inputs, "an input"),
-            _foot_flags(get(observed, :outputs, Symbol[]), outputs, :outputs, "an output"))
+    return (
+        _foot_flags(get(observed, :inputs, Symbol[]), inputs, :inputs, "an input"),
+        _foot_flags(get(observed, :outputs, Symbol[]), outputs, :outputs, "an output"),
+    )
 end
 
 # The flags of one foot whose observed variables are `names`.
-function _foot_flags(names, foot::AbstractVector{Symbol}, side::Symbol,
-                     what::AbstractString)
+function _foot_flags(
+        names, foot::AbstractVector{Symbol}, side::Symbol,
+        what::AbstractString
+    )
     (names isa AbstractVector && all(n -> n isa Symbol, names)) ||
         throw(ArgumentError("Open: observed.$side must be a vector of variable names, got $(repr(names))"))
     stray = Symbol[n for n in names if !(n in foot)]
@@ -364,9 +398,11 @@ function _foot_flags(names, foot::AbstractVector{Symbol}, side::Symbol,
     return [n in names ? :observed : :hidden for n in foot]
 end
 
-function Open(id::InfluenceDiagram, inputs::AbstractVector{Symbol},
-              outputs::AbstractVector{Symbol}; kw...)
-    return Open(id; inputs=inputs, outputs=outputs, kw...)
+function Open(
+        id::InfluenceDiagram, inputs::AbstractVector{Symbol},
+        outputs::AbstractVector{Symbol}; kw...
+    )
+    return Open(id; inputs = inputs, outputs = outputs, kw...)
 end
 
 # Accessors
@@ -504,25 +540,35 @@ Render a Markdown audit summary of the open influence diagram `o`: its structura
 its input and output interfaces with [`OBSERVABILITY`](@ref) flags and states, and its
 immutable provenance [`history`](@ref) of [`IDEvent`](@ref)s.
 """
-function derivation_card(io::IO, o::OpenInfluenceDiagram;
-                         title::AbstractString="Open influence diagram")
+function derivation_card(
+        io::IO, o::OpenInfluenceDiagram;
+        title::AbstractString = "Open influence diagram"
+    )
     id = apex(o)
     println(io, "# Derivation card: ", title)
     println(io)
     println(io, "## Structure")
     println(io)
-    println(io, "- Variables (", nparts(id, :Variable), "): ",
-            isempty(variable_names(id)) ? "*none*" :
-            join(string.("`", variable_names(id), "`"), ", "))
-    println(io, "- Mechanisms (", nparts(id, :Mechanism), "): ",
-            isempty(mechanism_names(id)) ? "*none*" :
-            join(string.("`", mechanism_names(id), "`"), ", "))
-    println(io, "- Decisions (", nparts(id, :Decision), "): ",
-            isempty(decision_names(id)) ? "*none*" :
-            join(string.("`", decision_names(id), "`"), ", "))
-    println(io, "- Utilities (", nparts(id, :Utility), "): ",
-            isempty(utility_names(id)) ? "*none*" :
-            join(string.("`", utility_names(id), "`"), ", "))
+    println(
+        io, "- Variables (", nparts(id, :Variable), "): ",
+        isempty(variable_names(id)) ? "*none*" :
+            join(string.("`", variable_names(id), "`"), ", ")
+    )
+    println(
+        io, "- Mechanisms (", nparts(id, :Mechanism), "): ",
+        isempty(mechanism_names(id)) ? "*none*" :
+            join(string.("`", mechanism_names(id), "`"), ", ")
+    )
+    println(
+        io, "- Decisions (", nparts(id, :Decision), "): ",
+        isempty(decision_names(id)) ? "*none*" :
+            join(string.("`", decision_names(id), "`"), ", ")
+    )
+    println(
+        io, "- Utilities (", nparts(id, :Utility), "): ",
+        isempty(utility_names(id)) ? "*none*" :
+            join(string.("`", utility_names(id), "`"), ", ")
+    )
     println(io)
     println(io, "## Interfaces and observability")
     println(io)
@@ -535,8 +581,10 @@ function derivation_card(io::IO, o::OpenInfluenceDiagram;
         println(io, "| Variable | Observability | States |")
         println(io, "|---|---|---|")
         for (i, v) in enumerate(parts(in_sp, :Variable))
-            println(io, "| `", variable_name(in_sp, v), "` | `", o.input_observability[i],
-                    "` | ", join(states(in_sp, v), ", "), " |")
+            println(
+                io, "| `", variable_name(in_sp, v), "` | `", o.input_observability[i],
+                "` | ", join(states(in_sp, v), ", "), " |"
+            )
         end
     end
     println(io)
@@ -549,8 +597,10 @@ function derivation_card(io::IO, o::OpenInfluenceDiagram;
         println(io, "| Variable | Observability | States |")
         println(io, "|---|---|---|")
         for (i, v) in enumerate(parts(out_sp, :Variable))
-            println(io, "| `", variable_name(out_sp, v), "` | `", o.output_observability[i],
-                    "` | ", join(states(out_sp, v), ", "), " |")
+            println(
+                io, "| `", variable_name(out_sp, v), "` | `", o.output_observability[i],
+                "` | ", join(states(out_sp, v), ", "), " |"
+            )
         end
     end
     println(io)
@@ -563,27 +613,33 @@ function derivation_card(io::IO, o::OpenInfluenceDiagram;
         println(io, "|---|---|---|---|---|---|---|")
         for (step, e) in enumerate(o.history)
             in_str = isempty(e.inputs) ? "" : join(string.("`", e.inputs, "`"), ", ")
-            println(io, "| ", step, " | ", e.time, " | `", e.kind, "` | `", e.target,
-                    "` | ", in_str, " | ", _format_witness(e.witness), " | ",
-                    isempty(e.note) ? "" : e.note, " |")
+            println(
+                io, "| ", step, " | ", e.time, " | `", e.kind, "` | `", e.target,
+                "` | ", in_str, " | ", _format_witness(e.witness), " | ",
+                isempty(e.note) ? "" : e.note, " |"
+            )
         end
     end
     return nothing
 end
 
-function derivation_card(o::OpenInfluenceDiagram;
-                         title::AbstractString="Open influence diagram")
-    return sprint(io -> derivation_card(io, o; title=title))
+function derivation_card(
+        o::OpenInfluenceDiagram;
+        title::AbstractString = "Open influence diagram"
+    )
+    return sprint(io -> derivation_card(io, o; title = title))
 end
 
 function Base.show(io::IO, o::OpenInfluenceDiagram)
     id = apex(o)
     flagged(ns, fs) = [f === :observed ? Symbol(n, "!") : n for (n, f) in zip(ns, fs)]
-    return print(io, "OpenInfluenceDiagram(", nparts(id, :Variable), " variables, ",
-                 nparts(id, :Mechanism), " mechanisms, ", nparts(id, :Decision),
-                 " decisions, ", nparts(id, :Utility), " utilities; ",
-                 flagged(inputs(o), o.input_observability), " -> ",
-                 flagged(outputs(o), o.output_observability), ")")
+    return print(
+        io, "OpenInfluenceDiagram(", nparts(id, :Variable), " variables, ",
+        nparts(id, :Mechanism), " mechanisms, ", nparts(id, :Decision),
+        " decisions, ", nparts(id, :Utility), " utilities; ",
+        flagged(inputs(o), o.input_observability), " -> ",
+        flagged(outputs(o), o.output_observability), ")"
+    )
 end
 
 # Embedding of open Bayesian networks
@@ -592,7 +648,7 @@ end
 # The leg, in R-form, from `foot` into an apex whose parts have the ids they have in the
 # codomain of `l`: the embedding and its inverse keep every part id.
 function _copy_leg(l, foot::VariableSpace)
-    return OpenACSetLeg(foot; Variable=_variable_component(l), State=_state_component(l))
+    return OpenACSetLeg(foot; Variable = _variable_component(l), State = _state_component(l))
 end
 
 """
@@ -605,23 +661,29 @@ is `InfluenceDiagram(apex(o))`, whose parts keep their ids, and the feet are tho
 `OpenBayesNet` of the result gives back `o`. With `validate = true` the typed-interface rule
 is checked. An `:embed` [`IDEvent`](@ref) is recorded in [`history`](@ref).
 """
-function OpenInfluenceDiagram(o::OpenBayesNetCospan; validate::Bool=true)
+function OpenInfluenceDiagram(o::OpenBayesNetCospan; validate::Bool = true)
     id = InfluenceDiagram(apex(o))
     fin, fout = feet(o)
     in_names = variable_names(fin)
     out_names = variable_names(fout)
     c = InfluenceDiagramCospan(id, _copy_leg(left(o), fin), _copy_leg(right(o), fout))
-    ev = IDEvent(:embed, :open_bayesnet, in_names;
-                 witness=merge(_diagram_summary(id),
-                               (inputs=in_names, outputs=out_names)))
-    d = OpenInfluenceDiagram(c, fill(:hidden, nparts(fin, :Variable)),
-                             fill(:hidden, nparts(fout, :Variable)), [ev])
+    ev = IDEvent(
+        :embed, :open_bayesnet, in_names;
+        witness = merge(
+            _diagram_summary(id),
+            (inputs = in_names, outputs = out_names)
+        )
+    )
+    d = OpenInfluenceDiagram(
+        c, fill(:hidden, nparts(fin, :Variable)),
+        fill(:hidden, nparts(fout, :Variable)), [ev]
+    )
     validate && _validate_open(d)
     return d
 end
 
-function Open(o::OpenBayesNetCospan; validate::Bool=true)
-    return OpenInfluenceDiagram(o; validate=validate)
+function Open(o::OpenBayesNetCospan; validate::Bool = true)
+    return OpenInfluenceDiagram(o; validate = validate)
 end
 
 """
@@ -652,7 +714,7 @@ end
 # Whether variable `v` of `id` has a generator: a chance mechanism or a decision.
 function _has_generator(id::AbstractInfluenceDiagram, v::Integer)
     return !isempty(incident(id, v, :target)) ||
-           !isempty(incident(id, v, :decision_variable))
+        !isempty(incident(id, v, :decision_variable))
 end
 
 # The interface rules of an open influence diagram whose apex has passed its structural
@@ -674,7 +736,7 @@ function _check_interface!(errs, o::OpenInfluenceDiagram)
     end
     natural || return errs
     in_ids = input_variables(o)
-    seen = Dict{Int,Int}()
+    seen = Dict{Int, Int}()
     dup = Int[]
     for (i, w) in enumerate(in_ids)
         haskey(seen, w) ? push!(dup, i) : (seen[w] = i)
@@ -683,14 +745,22 @@ function _check_interface!(errs, o::OpenInfluenceDiagram)
         push!(errs, InterfaceError(2, variable_name.(Ref(input_space(o)), dup), dup))
     for w in unique(in_ids)
         for m in incident(id, w, :target)
-            push!(errs,
-                  DiagramInterfaceError(2, variable_name(id, w), mechanism_name(id, m),
-                                        :mechanism))
+            push!(
+                errs,
+                DiagramInterfaceError(
+                    2, variable_name(id, w), mechanism_name(id, m),
+                    :mechanism
+                )
+            )
         end
         for d in incident(id, w, :decision_variable)
-            push!(errs,
-                  DiagramInterfaceError(2, variable_name(id, w), decision_name(id, d),
-                                        :decision))
+            push!(
+                errs,
+                DiagramInterfaceError(
+                    2, variable_name(id, w), decision_name(id, d),
+                    :decision
+                )
+            )
         end
     end
     free = filter(v -> !haskey(seen, v) && !_has_generator(id, v), parts(id, :Variable))
@@ -698,9 +768,13 @@ function _check_interface!(errs, o::OpenInfluenceDiagram)
     hidden = Set(w for (w, f) in zip(in_ids, o.input_observability) if f === :hidden)
     for d in parts(id, :Decision), v in decision_information(id, d)
         if v in hidden && !((d, v) in o.revealed_reads)
-            push!(errs,
-                  DiagramInterfaceError(3, variable_name(id, v), decision_name(id, d),
-                                        :hidden_input))
+            push!(
+                errs,
+                DiagramInterfaceError(
+                    3, variable_name(id, v), decision_name(id, d),
+                    :hidden_input
+                )
+            )
         end
     end
     return errs
@@ -739,9 +813,9 @@ not one diagram, and is checked by the operations that build composites (see
 variable may be declared observed or hidden freely: whether a later decision may read it is
 decided by the flag, not by where it came from.
 """
-function validation_errors(o::OpenInfluenceDiagram; unique_names::Bool=false)
-    errs = validation_errors(apex(o); closed=false, unique_names=unique_names)
-    any(e -> e isa Union{DanglingReferenceError,MissingAttributeError}, errs) &&
+function validation_errors(o::OpenInfluenceDiagram; unique_names::Bool = false)
+    errs = validation_errors(apex(o); closed = false, unique_names = unique_names)
+    any(e -> e isa Union{DanglingReferenceError, MissingAttributeError}, errs) &&
         return errs
     _check_interface!(errs, o)
     return errs

@@ -79,28 +79,28 @@ using FiniteKernels: SpaceMismatchError
         f, g, h, f2, g2 = map(RewardMorphism, (f_rk, g_rk, h_rk, f2_rk, g2_rk))
 
         # Full 5-morphism copy-discard laws (check_markov=false) pass!
-        laws_mor = copy_discard_laws(f, g, h, f2, g2; check_markov=false)
+        laws_mor = copy_discard_laws(f, g, h, f2, g2; check_markov = false)
         @test laws_mor.all_passed
         @test laws_mor.associativity && laws_mor.left_unit && laws_mor.right_unit
         @test laws_mor.monoidal_unit && laws_mor.monoidal_associativity
         @test laws_mor.braid_involution && laws_mor.braid_naturality && laws_mor.interchange
         @test laws_mor.coassociativity && laws_mor.left_counit && laws_mor.right_counit
         @test laws_mor.cocommutativity && laws_mor.copy_coherence &&
-              laws_mor.delete_coherence
+            laws_mor.delete_coherence
 
         # Also works directly on bare RewardKernels!
-        laws_rk = copy_discard_laws(f_rk, g_rk, h_rk, f2_rk, g2_rk; check_markov=false)
+        laws_rk = copy_discard_laws(f_rk, g_rk, h_rk, f2_rk, g2_rk; check_markov = false)
         @test laws_rk.all_passed
 
         # Genuine copy-discard category that is NOT a Markov category:
         # discard_naturality FAILS when reward is nonzero!
-        markov_mor = copy_discard_laws(f, g, h; check_markov=true)
+        markov_mor = copy_discard_laws(f, g, h; check_markov = true)
         @test !markov_mor.discard_naturality
         @test !markov_mor.all_passed
         @test markov_mor.associativity && markov_mor.interchange &&
-              markov_mor.copy_coherence
+            markov_mor.copy_coherence
 
-        markov_rk = copy_discard_laws(f_rk, g_rk, h_rk; check_markov=true)
+        markov_rk = copy_discard_laws(f_rk, g_rk, h_rk; check_markov = true)
         @test !markov_rk.discard_naturality
         @test !markov_rk.all_passed
 
@@ -108,8 +108,8 @@ using FiniteKernels: SpaceMismatchError
         fz = RewardMorphism(kernel(f_rk))
         gz = RewardMorphism(kernel(g_rk))
         hz = RewardMorphism(kernel(h_rk))
-        @test copy_discard_laws(fz, gz, hz; check_markov=true).discard_naturality
-        @test copy_discard_laws(fz, gz, hz; check_markov=true).all_passed
+        @test copy_discard_laws(fz, gz, hz; check_markov = true).discard_naturality
+        @test copy_discard_laws(fz, gz, hz; check_markov = true).all_passed
 
         # Unicode aliases (⋅, ⊗, Δ, ◊, σ) and n-ary folds on RewardSpace / RewardMorphism.
         @test (f ⋅ g) ≈ compose(f, g)
@@ -137,8 +137,10 @@ using FiniteKernels: SpaceMismatchError
         eg = Hom(:g, Y, Z)
         eh = Hom(:h, X, Z)
 
-        env = Dict(:X => RewardSpace(SX), :Y => SY, :Z => RewardSpace(SZ), :f => rf,
-                   :g => RewardMorphism(rg), :h => rh)
+        env = Dict(
+            :X => RewardSpace(SX), :Y => SY, :Z => RewardSpace(SZ), :f => rf,
+            :g => RewardMorphism(rg), :h => rh
+        )
 
         # Objects
         @test evaluate_reward(X, env) == RewardSpace(SX)
@@ -150,7 +152,7 @@ using FiniteKernels: SpaceMismatchError
         @test evaluate_reward(otimes(ef, eg), env) ≈ otimes(rf, rg)
         fanout = compose(mcopy(X), otimes(ef, eh))
         @test evaluate_reward(fanout, env) ≈
-              compose(copy_reward_kernel(SX), otimes(rf, rh))
+            compose(copy_reward_kernel(SX), otimes(rf, rh))
         @test evaluate_reward(id(X), env) ≈ identity_reward_kernel(SX)
         @test evaluate_reward(braid(X, Y), env) ≈ swap_reward_kernel(SX, SY)
 
@@ -158,7 +160,7 @@ using FiniteKernels: SpaceMismatchError
         disc_f = evaluate_reward(compose(ef, delete(Y)), env)
         @test disc_f ≈ compose(rf, discard_reward_kernel(SY))
         @test !(disc_f ≈ discard_reward_kernel(SX))
-        @test vec(reward(disc_f)) ≈ vec(sum(reward_matrix(rf); dims=1))
+        @test vec(reward(disc_f)) ≈ vec(sum(reward_matrix(rf); dims = 1))
 
         # Zero-reward FiniteKernel bindings match FinStoch `evaluate` lifted to RewardKernel.
         env_zero = Dict(:X => SX, :Y => SY, :Z => SZ, :f => kf, :g => kg, :h => kh)
@@ -169,17 +171,25 @@ using FiniteKernels: SpaceMismatchError
         self_hom = Hom(:X, X, X)
         rxx = RewardKernel(random_kernel(rng, SX, SX), ones(2, 2))
         @test_throws ArgumentError evaluate_reward(self_hom, Dict(:X => SX))
-        @test evaluate_reward(self_hom, Dict{Any,Any}(X => SX, self_hom => rxx)) ≈ rxx
+        @test evaluate_reward(self_hom, Dict{Any, Any}(X => SX, self_hom => rxx)) ≈ rxx
 
         # Error cases
-        @test_throws UnboundGeneratorError evaluate_reward(compose(ef, eg),
-                                                           Dict(:X => SX, :Y => SY,
-                                                                :f => rf))
+        @test_throws UnboundGeneratorError evaluate_reward(
+            compose(ef, eg),
+            Dict(
+                :X => SX, :Y => SY,
+                :f => rf
+            )
+        )
         @test_throws ArgumentError evaluate_reward(X, Dict(:X => rf))
         @test_throws ArgumentError evaluate_reward(ef, Dict(:X => SX, :Y => SY, :f => SX))
         wrong_dom = RewardKernel(random_kernel(rng, SZ, SY), zeros(3, 2))
-        @test_throws SpaceMismatchError evaluate_reward(ef,
-                                                        Dict(:X => SX, :Y => SY,
-                                                             :f => wrong_dom))
+        @test_throws SpaceMismatchError evaluate_reward(
+            ef,
+            Dict(
+                :X => SX, :Y => SY,
+                :f => wrong_dom
+            )
+        )
     end
 end

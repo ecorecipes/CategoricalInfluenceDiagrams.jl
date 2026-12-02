@@ -32,7 +32,7 @@ rows. The box's input ports are the decision's information inputs (in
 struct DecisionBox
     name::Symbol
     precedes::Vector{Symbol}
-    function DecisionBox(name::Symbol, precedes::AbstractVector{Symbol}=Symbol[])
+    function DecisionBox(name::Symbol, precedes::AbstractVector{Symbol} = Symbol[])
         return new(name, collect(Symbol, precedes))
     end
 end
@@ -77,9 +77,11 @@ The directed wiring diagram type built by
 [`to_wiring_diagram`](@ref to_wiring_diagram(::AbstractInfluenceDiagram)):
 `WiringDiagram{ThCopyDiscardCategory.Meta.T, VariablePort, Nothing, Union{MechanismBox, DecisionBox, UtilityBox}}`.
 """
-const InfluenceWiringDiagram = WiringDiagram{ThCopyDiscardCategory.Meta.T,VariablePort,
-                                             Nothing,
-                                             Union{MechanismBox,DecisionBox,UtilityBox}}
+const InfluenceWiringDiagram = WiringDiagram{
+    ThCopyDiscardCategory.Meta.T, VariablePort,
+    Nothing,
+    Union{MechanismBox, DecisionBox, UtilityBox},
+}
 
 # Preserve concrete type parameters across `copy`, as for `BayesWiringDiagram`.
 Base.copy(d::InfluenceWiringDiagram) = InfluenceWiringDiagram(copy(d.diagram), d.value)
@@ -98,7 +100,7 @@ function _info_topological_order(id::AbstractInfluenceDiagram)
             indeg[t] += 1
         end
     end
-    ready = sort!(findall(==(0), indeg); rev=true)
+    ready = sort!(findall(==(0), indeg); rev = true)
     order = Int[]
     while !isempty(ready)
         v = pop!(ready)
@@ -107,19 +109,25 @@ function _info_topological_order(id::AbstractInfluenceDiagram)
             indeg[t] -= 1
             if indeg[t] == 0
                 push!(ready, t)
-                sort!(ready; rev=true)
+                sort!(ready; rev = true)
             end
         end
     end
     length(order) == n ||
-        throw(CyclicBayesNetError(variable_name.(Ref(id), findall(>(0), indeg)),
-                                  findall(>(0), indeg)))
+        throw(
+        CyclicBayesNetError(
+            variable_name.(Ref(id), findall(>(0), indeg)),
+            findall(>(0), indeg)
+        )
+    )
     return order
 end
 
-function _check_id_wiring_interface(id::AbstractInfluenceDiagram,
-                                    in_ids::AbstractVector{Int})
-    seen = Dict{Int,Int}()
+function _check_id_wiring_interface(
+        id::AbstractInfluenceDiagram,
+        in_ids::AbstractVector{Int}
+    )
+    seen = Dict{Int, Int}()
     dup = Int[]
     for (i, w) in enumerate(in_ids)
         haskey(seen, w) ? push!(dup, i) : (seen[w] = i)
@@ -128,34 +136,48 @@ function _check_id_wiring_interface(id::AbstractInfluenceDiagram,
         throw(InterfaceError(2, variable_name.(Ref(id), in_ids[dup]), in_ids[dup]))
     for w in unique(in_ids)
         for m in incident(id, w, :target)
-            throw(DiagramInterfaceError(2, variable_name(id, w), mechanism_name(id, m),
-                                        :mechanism))
+            throw(
+                DiagramInterfaceError(
+                    2, variable_name(id, w), mechanism_name(id, m),
+                    :mechanism
+                )
+            )
         end
         for d in incident(id, w, :decision_variable)
-            throw(DiagramInterfaceError(2, variable_name(id, w), decision_name(id, d),
-                                        :decision))
+            throw(
+                DiagramInterfaceError(
+                    2, variable_name(id, w), decision_name(id, d),
+                    :decision
+                )
+            )
         end
     end
-    free = Int[v
-               for v in parts(id, :Variable) if !haskey(seen, v) && !_has_generator(id, v)]
+    free = Int[
+        v
+            for v in parts(id, :Variable) if !haskey(seen, v) && !_has_generator(id, v)
+    ]
     isempty(free) || throw(InterfaceError(3, variable_name.(Ref(id), free), free))
     return nothing
 end
 
-function _influence_wiring_diagram(id::AbstractInfluenceDiagram,
-                                   in_ids::AbstractVector{Int},
-                                   out_ids::AbstractVector{Int})
+function _influence_wiring_diagram(
+        id::AbstractInfluenceDiagram,
+        in_ids::AbstractVector{Int},
+        out_ids::AbstractVector{Int}
+    )
     _check_id_wiring_interface(id, in_ids)
-    _require_attributes(id; types=(:Ref,))
+    _require_attributes(id; types = (:Ref,))
 
-    d = InfluenceWiringDiagram([VariablePort(id, v) for v in in_ids],
-                               [VariablePort(id, v) for v in out_ids])
-    source = Dict{Int,Port}()
+    d = InfluenceWiringDiagram(
+        [VariablePort(id, v) for v in in_ids],
+        [VariablePort(id, v) for v in out_ids]
+    )
+    source = Dict{Int, Port}()
     for (i, v) in enumerate(in_ids)
         source[v] = Port(input_id(d), OutputPort, i)
     end
 
-    prec_map = Dict{Int,Vector{Symbol}}()
+    prec_map = Dict{Int, Vector{Symbol}}()
     for (e_dec, l_dec) in precedences(id)
         push!(get!(prec_map, e_dec, Symbol[]), decision_name(id, l_dec))
     end
@@ -164,9 +186,13 @@ function _influence_wiring_diagram(id::AbstractInfluenceDiagram,
         mech = mechanism_of(id, v)
         if mech !== nothing
             ps = inputs(id, mech)
-            b = add_box!(d,
-                         Box(MechanismBox(mechanism_name(id, mech), kernel_ref(id, mech)),
-                             [VariablePort(id, p) for p in ps], [VariablePort(id, v)]))
+            b = add_box!(
+                d,
+                Box(
+                    MechanismBox(mechanism_name(id, mech), kernel_ref(id, mech)),
+                    [VariablePort(id, p) for p in ps], [VariablePort(id, v)]
+                )
+            )
             source[v] = Port(b, OutputPort, 1)
             for (i, p) in enumerate(ps)
                 add_wire!(d, source[p] => Port(b, InputPort, i))
@@ -177,9 +203,13 @@ function _influence_wiring_diagram(id::AbstractInfluenceDiagram,
         if dec !== nothing
             info = decision_information(id, dec)
             precs = get(prec_map, dec, Symbol[])
-            b = add_box!(d,
-                         Box(DecisionBox(decision_name(id, dec), precs),
-                             [VariablePort(id, p) for p in info], [VariablePort(id, v)]))
+            b = add_box!(
+                d,
+                Box(
+                    DecisionBox(decision_name(id, dec), precs),
+                    [VariablePort(id, p) for p in info], [VariablePort(id, v)]
+                )
+            )
             source[v] = Port(b, OutputPort, 1)
             for (i, p) in enumerate(info)
                 add_wire!(d, source[p] => Port(b, InputPort, i))
@@ -189,9 +219,13 @@ function _influence_wiring_diagram(id::AbstractInfluenceDiagram,
 
     for u in InfluenceDiagrams.utilities(id)
         sc = utility_scope(id, u)
-        b = add_box!(d,
-                     Box(UtilityBox(utility_name(id, u), utility_ref(id, u)),
-                         [VariablePort(id, v) for v in sc], VariablePort[]))
+        b = add_box!(
+            d,
+            Box(
+                UtilityBox(utility_name(id, u), utility_ref(id, u)),
+                [VariablePort(id, v) for v in sc], VariablePort[]
+            )
+        )
         for (i, v) in enumerate(sc)
             add_wire!(d, source[v] => Port(b, InputPort, i))
         end
@@ -227,23 +261,25 @@ Requires unique names (`validate(...; unique_names = true)`) and all `Ref` attri
 (`MissingAttributeError` otherwise). Invert losslessly with
 [`from_wiring_diagram`](@ref from_wiring_diagram(::InfluenceWiringDiagram)).
 """
-function to_wiring_diagram(id::AbstractInfluenceDiagram;
-                           inputs::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                           outputs::Union{Nothing,AbstractVector{Symbol}}=nothing)
-    validate(id; unique_names=true)
+function to_wiring_diagram(
+        id::AbstractInfluenceDiagram;
+        inputs::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        outputs::Union{Nothing, AbstractVector{Symbol}} = nothing
+    )
+    validate(id; unique_names = true)
     exog = Int[v for v in parts(id, :Variable) if !_has_generator(id, v)]
     in_ids = inputs === nothing ? exog : Int[variable_id(id, x) for x in inputs]
     in_set = Set(in_ids)
     out_ids = outputs === nothing ?
-              Int[v for v in _info_topological_order(id) if !(v in in_set)] :
-              Int[variable_id(id, x) for x in outputs]
+        Int[v for v in _info_topological_order(id) if !(v in in_set)] :
+        Int[variable_id(id, x) for x in outputs]
     return _influence_wiring_diagram(id, in_ids, out_ids)
 end
 
 to_wiring_diagram(m::InfluenceDiagramModel; kw...) = to_wiring_diagram(syntax(m); kw...)
 
 function to_wiring_diagram(o::OpenInfluenceDiagram)
-    validate(o; unique_names=true)
+    validate(o; unique_names = true)
     return _influence_wiring_diagram(apex(o), input_variables(o), output_variables(o))
 end
 
@@ -252,21 +288,35 @@ end
 
 function _id_port_variable(id::InfluenceDiagram, p, where_::Int, port::Int)
     p isa VariablePort ||
-        throw(WiringDiagramError(:port_value, where_, port,
-                                 "port carries $(repr(p)); a VariablePort is required"))
-    return add_variable!(id, p.name; states=p.states, space_ref=p.space_ref)
+        throw(
+        WiringDiagramError(
+            :port_value, where_, port,
+            "port carries $(repr(p)); a VariablePort is required"
+        )
+    )
+    return add_variable!(id, p.name; states = p.states, space_ref = p.space_ref)
 end
 
-function _id_wired_source(d::WiringDiagram, id::InfluenceDiagram, source::Dict{Port,Int},
-                          target::Port, p)
+function _id_wired_source(
+        d::WiringDiagram, id::InfluenceDiagram, source::Dict{Port, Int},
+        target::Port, p
+    )
     ws = in_wires(d, target)
     length(ws) == 1 ||
-        throw(WiringDiagramError(:wires, target.box, target.port,
-                                 "port receives $(length(ws)) wires; exactly one is required"))
+        throw(
+        WiringDiagramError(
+            :wires, target.box, target.port,
+            "port receives $(length(ws)) wires; exactly one is required"
+        )
+    )
     v = source[only(ws).source]
     (p isa VariablePort && p == VariablePort(id, v)) ||
-        throw(WiringDiagramError(:port_mismatch, target.box, target.port,
-                                 "port name, states or space reference disagree with variable $(variable_name(id, v))"))
+        throw(
+        WiringDiagramError(
+            :port_mismatch, target.box, target.port,
+            "port name, states or space reference disagree with variable $(variable_name(id, v))"
+        )
+    )
     return v
 end
 
@@ -292,29 +342,45 @@ Malformed diagrams raise `WiringDiagramError`.
 """
 function from_wiring_diagram(d::InfluenceWiringDiagram)
     id = InfluenceDiagram()
-    source = Dict{Port,Int}()
+    source = Dict{Port, Int}()
     for (i, p) in enumerate(input_ports(d))
         source[Port(input_id(d), OutputPort, i)] = _id_port_variable(id, p, input_id(d), i)
     end
     for b in box_ids(d)
         bx = box(d, b)
         bx isa Box ||
-            throw(WiringDiagramError(:box, b, 0,
-                                     "box is a $(nameof(typeof(bx))); only atomic boxes are supported"))
+            throw(
+            WiringDiagramError(
+                :box, b, 0,
+                "box is a $(nameof(typeof(bx))); only atomic boxes are supported"
+            )
+        )
         val = bx.value
         outs = output_ports(bx)
-        if val isa Union{MechanismBox,DecisionBox}
+        if val isa Union{MechanismBox, DecisionBox}
             length(outs) == 1 ||
-                throw(WiringDiagramError(:outputs, b, length(outs),
-                                         "box $(val.name) has $(length(outs)) output ports; exactly one is required"))
+                throw(
+                WiringDiagramError(
+                    :outputs, b, length(outs),
+                    "box $(val.name) has $(length(outs)) output ports; exactly one is required"
+                )
+            )
             source[Port(b, OutputPort, 1)] = _id_port_variable(id, only(outs), b, 1)
         elseif val isa UtilityBox
             isempty(outs) ||
-                throw(WiringDiagramError(:outputs, b, length(outs),
-                                         "utility box $(val.name) has $(length(outs)) output ports; utilities must have zero outputs"))
+                throw(
+                WiringDiagramError(
+                    :outputs, b, length(outs),
+                    "utility box $(val.name) has $(length(outs)) output ports; utilities must have zero outputs"
+                )
+            )
         else
-            throw(WiringDiagramError(:box_value, b, 0,
-                                     "box carries $(repr(val)); a MechanismBox, DecisionBox, or UtilityBox is required"))
+            throw(
+                WiringDiagramError(
+                    :box_value, b, 0,
+                    "box carries $(repr(val)); a MechanismBox, DecisionBox, or UtilityBox is required"
+                )
+            )
         end
     end
 
@@ -322,16 +388,22 @@ function from_wiring_diagram(d::InfluenceWiringDiagram)
     for b in box_ids(d)
         bx = box(d, b)
         val = bx.value
-        in_vars = Int[_id_wired_source(d, id, source, Port(b, InputPort, i), p)
-                      for (i, p) in enumerate(input_ports(bx))]
+        in_vars = Int[
+            _id_wired_source(d, id, source, Port(b, InputPort, i), p)
+                for (i, p) in enumerate(input_ports(bx))
+        ]
         if val isa MechanismBox
-            add_mechanism!(id, source[Port(b, OutputPort, 1)]; inputs=in_vars,
-                           name=val.name, kernel_ref=val.kernel_ref)
+            add_mechanism!(
+                id, source[Port(b, OutputPort, 1)]; inputs = in_vars,
+                name = val.name, kernel_ref = val.kernel_ref
+            )
         elseif val isa DecisionBox
-            add_decision!(id, source[Port(b, OutputPort, 1)]; information=in_vars,
-                          name=val.name)
+            add_decision!(
+                id, source[Port(b, OutputPort, 1)]; information = in_vars,
+                name = val.name
+            )
         elseif val isa UtilityBox
-            add_utility!(id, val.name; scope=in_vars, utility_ref=val.utility_ref)
+            add_utility!(id, val.name; scope = in_vars, utility_ref = val.utility_ref)
         end
     end
 
@@ -345,13 +417,21 @@ function from_wiring_diagram(d::InfluenceWiringDiagram)
         end
     end
 
-    ins = Symbol[variable_name(id, source[Port(input_id(d), OutputPort, i)])
-                 for i in eachindex(input_ports(d))]
-    outs = Symbol[variable_name(id,
-                                _id_wired_source(d, id, source,
-                                                 Port(output_id(d), InputPort, j), p))
-                  for (j, p) in enumerate(output_ports(d))]
-    validate(id; unique_names=true)
+    ins = Symbol[
+        variable_name(id, source[Port(input_id(d), OutputPort, i)])
+            for i in eachindex(input_ports(d))
+    ]
+    outs = Symbol[
+        variable_name(
+            id,
+            _id_wired_source(
+                d, id, source,
+                Port(output_id(d), InputPort, j), p
+            )
+        )
+            for (j, p) in enumerate(output_ports(d))
+    ]
+    validate(id; unique_names = true)
     return id, ins, outs
 end
 
@@ -362,7 +442,9 @@ Draw an [`InfluenceWiringDiagram`](@ref) with Catlab's Graphviz renderer for dir
 wiring diagrams: mechanism, decision and utility boxes carry their names and wires carry
 their variable names.
 """
-function to_graphviz(d::InfluenceWiringDiagram; orientation::LayoutOrientation=LeftToRight,
-                     labels::Bool=true, kw...)
-    return Graphics.to_graphviz(d; orientation=orientation, labels=labels, kw...)
+function to_graphviz(
+        d::InfluenceWiringDiagram; orientation::LayoutOrientation = LeftToRight,
+        labels::Bool = true, kw...
+    )
+    return Graphics.to_graphviz(d; orientation = orientation, labels = labels, kw...)
 end

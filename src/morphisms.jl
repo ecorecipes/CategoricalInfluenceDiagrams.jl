@@ -5,25 +5,35 @@ functorial kernel pushforward (`pushforward_kernels`) and utility coarsening/rel
 ([`pushforward_utilities`](@ref)).
 """
 
-const _ID_STRUCT_OBS = (:Variable, :State, :Mechanism, :Input, :Decision,
-                        :InformationInput, :Utility, :UtilityInput, :DecisionPrecedence)
+const _ID_STRUCT_OBS = (
+    :Variable, :State, :Mechanism, :Input, :Decision,
+    :InformationInput, :Utility, :UtilityInput, :DecisionPrecedence,
+)
 
-function _id_morphism_validation_error(dom_diagram::InfluenceDiagram,
-                                       codom_diagram::InfluenceDiagram,
-                                       structural_map::ACSetTransformation,
-                                       variable_map::AbstractDict{Symbol,Symbol},
-                                       state_maps::AbstractDict{Symbol,
-                                                                <:AbstractDict{Symbol,
-                                                                               Symbol}},
-                                       decision_map::AbstractDict{Symbol,Symbol},
-                                       utility_map::AbstractDict{Symbol,Symbol})
+function _id_morphism_validation_error(
+        dom_diagram::InfluenceDiagram,
+        codom_diagram::InfluenceDiagram,
+        structural_map::ACSetTransformation,
+        variable_map::AbstractDict{Symbol, Symbol},
+        state_maps::AbstractDict{
+            Symbol,
+            <:AbstractDict{
+                Symbol,
+                Symbol,
+            },
+        },
+        decision_map::AbstractDict{Symbol, Symbol},
+        utility_map::AbstractDict{Symbol, Symbol}
+    )
     dom(structural_map) == unlabel_influence_diagram(dom_diagram) ||
         return "dom(structural_map) does not match unlabel_influence_diagram(dom_diagram)"
     codom(structural_map) == unlabel_influence_diagram(codom_diagram) ||
         return "codom(structural_map) does not match unlabel_influence_diagram(codom_diagram)"
-    bn_err = _bn_morphism_validation_error(dom_diagram, codom_diagram, structural_map,
-                                           variable_map, state_maps;
-                                           check_dom_codom=false)
+    bn_err = _bn_morphism_validation_error(
+        dom_diagram, codom_diagram, structural_map,
+        variable_map, state_maps;
+        check_dom_codom = false
+    )
     bn_err === nothing || return bn_err
 
     d_comp = _comp_vec(structural_map, :Decision)
@@ -86,29 +96,39 @@ Build instances with [`influence_diagram_morphism`](@ref) and `id_morphism`, com
 kernels and utilities forward with `pushforward_kernels` and
 [`pushforward_utilities`](@ref).
 """
-struct InfluenceDiagramMorphism{T<:ACSetTransformation}
+struct InfluenceDiagramMorphism{T <: ACSetTransformation}
     dom_diagram::InfluenceDiagram
     codom_diagram::InfluenceDiagram
     structural_map::T
-    variable_map::Dict{Symbol,Symbol}
-    state_maps::Dict{Symbol,Dict{Symbol,Symbol}}
-    decision_map::Dict{Symbol,Symbol}
-    utility_map::Dict{Symbol,Symbol}
-    function InfluenceDiagramMorphism(dom_diagram::InfluenceDiagram,
-                                      codom_diagram::InfluenceDiagram, structural_map::T,
-                                      variable_map::AbstractDict{Symbol,Symbol},
-                                      state_maps::AbstractDict{Symbol,
-                                                               <:AbstractDict{Symbol,
-                                                                              Symbol}},
-                                      decision_map::AbstractDict{Symbol,Symbol},
-                                      utility_map::AbstractDict{Symbol,Symbol}) where {T<:ACSetTransformation}
-        vmap = Dict{Symbol,Symbol}(variable_map)
-        smaps = Dict{Symbol,Dict{Symbol,Symbol}}(k => Dict{Symbol,Symbol}(v)
-                                                 for (k, v) in state_maps)
-        dmap = Dict{Symbol,Symbol}(decision_map)
-        umap = Dict{Symbol,Symbol}(utility_map)
-        err = _id_morphism_validation_error(dom_diagram, codom_diagram, structural_map,
-                                            vmap, smaps, dmap, umap)
+    variable_map::Dict{Symbol, Symbol}
+    state_maps::Dict{Symbol, Dict{Symbol, Symbol}}
+    decision_map::Dict{Symbol, Symbol}
+    utility_map::Dict{Symbol, Symbol}
+    function InfluenceDiagramMorphism(
+            dom_diagram::InfluenceDiagram,
+            codom_diagram::InfluenceDiagram, structural_map::T,
+            variable_map::AbstractDict{Symbol, Symbol},
+            state_maps::AbstractDict{
+                Symbol,
+                <:AbstractDict{
+                    Symbol,
+                    Symbol,
+                },
+            },
+            decision_map::AbstractDict{Symbol, Symbol},
+            utility_map::AbstractDict{Symbol, Symbol}
+        ) where {T <: ACSetTransformation}
+        vmap = Dict{Symbol, Symbol}(variable_map)
+        smaps = Dict{Symbol, Dict{Symbol, Symbol}}(
+            k => Dict{Symbol, Symbol}(v)
+                for (k, v) in state_maps
+        )
+        dmap = Dict{Symbol, Symbol}(decision_map)
+        umap = Dict{Symbol, Symbol}(utility_map)
+        err = _id_morphism_validation_error(
+            dom_diagram, codom_diagram, structural_map,
+            vmap, smaps, dmap, umap
+        )
         err === nothing || throw(ArgumentError("InfluenceDiagramMorphism: $err"))
         return new{T}(dom_diagram, codom_diagram, structural_map, vmap, smaps, dmap, umap)
     end
@@ -119,30 +139,46 @@ codom(m::InfluenceDiagramMorphism) = m.codom_diagram
 
 function Base.:(==)(a::InfluenceDiagramMorphism, b::InfluenceDiagramMorphism)
     return a.dom_diagram == b.dom_diagram && a.codom_diagram == b.codom_diagram &&
-           _struct_components(a.structural_map, _ID_STRUCT_OBS) ==
-           _struct_components(b.structural_map, _ID_STRUCT_OBS) &&
-           a.variable_map == b.variable_map && a.state_maps == b.state_maps &&
-           a.decision_map == b.decision_map && a.utility_map == b.utility_map
+        _struct_components(a.structural_map, _ID_STRUCT_OBS) ==
+        _struct_components(b.structural_map, _ID_STRUCT_OBS) &&
+        a.variable_map == b.variable_map && a.state_maps == b.state_maps &&
+        a.decision_map == b.decision_map && a.utility_map == b.utility_map
 end
 
 function Base.hash(m::InfluenceDiagramMorphism, h::UInt)
-    return hash(m.utility_map,
-                hash(m.decision_map,
-                     hash(m.state_maps,
-                          hash(m.variable_map,
-                               hash(_struct_components(m.structural_map, _ID_STRUCT_OBS),
-                                    hash(m.codom_diagram,
-                                         hash(m.dom_diagram,
-                                              hash(:InfluenceDiagramMorphism, h))))))))
+    return hash(
+        m.utility_map,
+        hash(
+            m.decision_map,
+            hash(
+                m.state_maps,
+                hash(
+                    m.variable_map,
+                    hash(
+                        _struct_components(m.structural_map, _ID_STRUCT_OBS),
+                        hash(
+                            m.codom_diagram,
+                            hash(
+                                m.dom_diagram,
+                                hash(:InfluenceDiagramMorphism, h)
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
 end
 
 function Base.show(io::IO, m::InfluenceDiagramMorphism)
-    return print(io, "InfluenceDiagramMorphism(", nparts(m.dom_diagram, :Variable),
-                 " vars, ", nparts(m.dom_diagram, :Decision), " decs, ",
-                 nparts(m.dom_diagram, :Utility), " utils -> ",
-                 nparts(m.codom_diagram, :Variable), " vars, ",
-                 nparts(m.codom_diagram, :Decision), " decs, ",
-                 nparts(m.codom_diagram, :Utility), " utils)")
+    return print(
+        io, "InfluenceDiagramMorphism(", nparts(m.dom_diagram, :Variable),
+        " vars, ", nparts(m.dom_diagram, :Decision), " decs, ",
+        nparts(m.dom_diagram, :Utility), " utils -> ",
+        nparts(m.codom_diagram, :Variable), " vars, ",
+        nparts(m.codom_diagram, :Decision), " decs, ",
+        nparts(m.codom_diagram, :Utility), " utils)"
+    )
 end
 
 """
@@ -164,15 +200,19 @@ of [`SchInfluenceDiagramStruct`](@ref) (`Variable`, `State`, `Mechanism`, `Input
 Throws `ArgumentError`, `UnknownVariableError`, `UnknownStateError`,
 `UnknownDecisionError`, or `UnknownUtilityError` if no natural 9-sort transformation exists.
 """
-function influence_diagram_morphism(src::InfluenceDiagram, dst::InfluenceDiagram;
-                                    variable_map=nothing, state_maps=nothing,
-                                    decision_map=nothing, utility_map=nothing)
+function influence_diagram_morphism(
+        src::InfluenceDiagram, dst::InfluenceDiagram;
+        variable_map = nothing, state_maps = nothing,
+        decision_map = nothing, utility_map = nothing
+    )
     what = "influence_diagram_morphism"
-    v_comp, s_comp, m_comp, i_comp, vmap_dict, smaps_dict = _build_bn_morphism_maps(src,
-                                                                                    dst;
-                                                                                    variable_map=variable_map,
-                                                                                    state_maps=state_maps,
-                                                                                    what=what)
+    v_comp, s_comp, m_comp, i_comp, vmap_dict, smaps_dict = _build_bn_morphism_maps(
+        src,
+        dst;
+        variable_map = variable_map,
+        state_maps = state_maps,
+        what = what
+    )
 
     allunique(decision_names(src)) ||
         throw(ArgumentError("$what: domain diagram must have unique decision names"))
@@ -197,7 +237,7 @@ function influence_diagram_morphism(src::InfluenceDiagram, dst::InfluenceDiagram
     # 5. Decision
     nD = nparts(src, :Decision)
     d_comp = Vector{Int}(undef, nD)
-    dmap_dict = Dict{Symbol,Symbol}()
+    dmap_dict = Dict{Symbol, Symbol}()
     for d in 1:nD
         dname = decision_name(src, d)
         av = decision_variable(src, d)
@@ -226,7 +266,7 @@ function influence_diagram_morphism(src::InfluenceDiagram, dst::InfluenceDiagram
     # 6. InformationInput
     nInfo = nparts(src, :InformationInput)
     info_comp = Vector{Int}(undef, nInfo)
-    grouped_info = Dict{Tuple{Int,Int},Vector{Int}}()
+    grouped_info = Dict{Tuple{Int, Int}, Vector{Int}}()
     for e in 1:nInfo
         d = subpart(src, e, :information_decision)
         sv = subpart(src, e, :information_variable)
@@ -235,15 +275,19 @@ function influence_diagram_morphism(src::InfluenceDiagram, dst::InfluenceDiagram
     for ((d, sv), es) in grouped_info
         td = d_comp[d]
         tsv = v_comp[sv]
-        cands = Int[e2
-                    for e2 in incident(dst, td, :information_decision)
-                    if subpart(dst, e2, :information_variable) == tsv]
+        cands = Int[
+            e2
+                for e2 in incident(dst, td, :information_decision)
+                if subpart(dst, e2, :information_variable) == tsv
+        ]
         desc = "information edge :$(variable_name(src, sv)) -> :$(decision_name(src, d)) " *
-               "(mapped to :$(variable_name(dst, tsv)) -> :$(decision_name(dst, td)))"
-        matched = _match_edge_component(es, cands,
-                                        e -> subpart(src, e, :information_position),
-                                        e -> subpart(dst, e, :information_position), what,
-                                        desc)
+            "(mapped to :$(variable_name(dst, tsv)) -> :$(decision_name(dst, td)))"
+        matched = _match_edge_component(
+            es, cands,
+            e -> subpart(src, e, :information_position),
+            e -> subpart(dst, e, :information_position), what,
+            desc
+        )
         for (e, e2) in zip(es, matched)
             info_comp[e] = e2
         end
@@ -252,7 +296,7 @@ function influence_diagram_morphism(src::InfluenceDiagram, dst::InfluenceDiagram
     # 7. Utility
     nU = nparts(src, :Utility)
     u_comp = Vector{Int}(undef, nU)
-    umap_dict = Dict{Symbol,Symbol}()
+    umap_dict = Dict{Symbol, Symbol}()
     dst_unames = Set(utility_names(dst))
     for u in 1:nU
         uname = utility_name(src, u)
@@ -271,7 +315,7 @@ function influence_diagram_morphism(src::InfluenceDiagram, dst::InfluenceDiagram
     # 8. UtilityInput
     nUI = nparts(src, :UtilityInput)
     ui_comp = Vector{Int}(undef, nUI)
-    grouped_ui = Dict{Tuple{Int,Int},Vector{Int}}()
+    grouped_ui = Dict{Tuple{Int, Int}, Vector{Int}}()
     for e in 1:nUI
         u = subpart(src, e, :utility_node)
         sv = subpart(src, e, :utility_variable)
@@ -280,13 +324,17 @@ function influence_diagram_morphism(src::InfluenceDiagram, dst::InfluenceDiagram
     for ((u, sv), es) in grouped_ui
         tu = u_comp[u]
         tsv = v_comp[sv]
-        cands = Int[e2
-                    for e2 in incident(dst, tu, :utility_node)
-                    if subpart(dst, e2, :utility_variable) == tsv]
+        cands = Int[
+            e2
+                for e2 in incident(dst, tu, :utility_node)
+                if subpart(dst, e2, :utility_variable) == tsv
+        ]
         desc = "utility edge :$(variable_name(src, sv)) -> :$(utility_name(src, u)) " *
-               "(mapped to :$(variable_name(dst, tsv)) -> :$(utility_name(dst, tu)))"
-        matched = _match_edge_component(es, cands, e -> subpart(src, e, :utility_position),
-                                        e -> subpart(dst, e, :utility_position), what, desc)
+            "(mapped to :$(variable_name(dst, tsv)) -> :$(utility_name(dst, tu)))"
+        matched = _match_edge_component(
+            es, cands, e -> subpart(src, e, :utility_position),
+            e -> subpart(dst, e, :utility_position), what, desc
+        )
         for (e, e2) in zip(es, matched)
             ui_comp[e] = e2
         end
@@ -299,20 +347,28 @@ function influence_diagram_morphism(src::InfluenceDiagram, dst::InfluenceDiagram
         ed = subpart(src, p, :earlier)
         ld = subpart(src, p, :later)
         ted, tld = d_comp[ed], d_comp[ld]
-        cands = Int[p2
-                    for p2 in parts(dst, :DecisionPrecedence)
-                    if subpart(dst, p2, :earlier) == ted && subpart(dst, p2, :later) == tld]
+        cands = Int[
+            p2
+                for p2 in parts(dst, :DecisionPrecedence)
+                if subpart(dst, p2, :earlier) == ted && subpart(dst, p2, :later) == tld
+        ]
         isempty(cands) &&
             throw(ArgumentError("$what: decision precedence :$(decision_name(src, ed)) => :$(decision_name(src, ld)) has no matching precedence :$(decision_name(dst, ted)) => :$(decision_name(dst, tld)) in codomain"))
         p_comp[p] = first(cands)
     end
 
-    f = ACSetTransformation((Variable=v_comp, State=s_comp, Mechanism=m_comp, Input=i_comp,
-                             Decision=d_comp, InformationInput=info_comp, Utility=u_comp,
-                             UtilityInput=ui_comp, DecisionPrecedence=p_comp),
-                            unlabel_influence_diagram(src), unlabel_influence_diagram(dst))
-    return InfluenceDiagramMorphism(src, dst, f, vmap_dict, smaps_dict, dmap_dict,
-                                    umap_dict)
+    f = ACSetTransformation(
+        (
+            Variable = v_comp, State = s_comp, Mechanism = m_comp, Input = i_comp,
+            Decision = d_comp, InformationInput = info_comp, Utility = u_comp,
+            UtilityInput = ui_comp, DecisionPrecedence = p_comp,
+        ),
+        unlabel_influence_diagram(src), unlabel_influence_diagram(dst)
+    )
+    return InfluenceDiagramMorphism(
+        src, dst, f, vmap_dict, smaps_dict, dmap_dict,
+        umap_dict
+    )
 end
 
 """
@@ -323,27 +379,43 @@ The identity [`InfluenceDiagramMorphism`](@ref) `id → id` across all nine sort
 """
 function id_morphism(id::InfluenceDiagram)
     s = unlabel_influence_diagram(id)
-    f = ACSetTransformation((Variable=collect(1:nparts(id, :Variable)),
-                             State=collect(1:nparts(id, :State)),
-                             Mechanism=collect(1:nparts(id, :Mechanism)),
-                             Input=collect(1:nparts(id, :Input)),
-                             Decision=collect(1:nparts(id, :Decision)),
-                             InformationInput=collect(1:nparts(id, :InformationInput)),
-                             Utility=collect(1:nparts(id, :Utility)),
-                             UtilityInput=collect(1:nparts(id, :UtilityInput)),
-                             DecisionPrecedence=collect(1:nparts(id, :DecisionPrecedence))),
-                            s, s)
-    vmap = Dict{Symbol,Symbol}(variable_name(id, v) => variable_name(id, v)
-                               for v in parts(id, :Variable))
-    smaps = Dict{Symbol,Dict{Symbol,Symbol}}(variable_name(id, v) => Dict{Symbol,Symbol}(st => st
-                                                                                         for st in
-                                                                                             states(id,
-                                                                                                    v))
-                                             for v in parts(id, :Variable))
-    dmap = Dict{Symbol,Symbol}(decision_name(id, d) => decision_name(id, d)
-                               for d in parts(id, :Decision))
-    umap = Dict{Symbol,Symbol}(utility_name(id, u) => utility_name(id, u)
-                               for u in parts(id, :Utility))
+    f = ACSetTransformation(
+        (
+            Variable = collect(1:nparts(id, :Variable)),
+            State = collect(1:nparts(id, :State)),
+            Mechanism = collect(1:nparts(id, :Mechanism)),
+            Input = collect(1:nparts(id, :Input)),
+            Decision = collect(1:nparts(id, :Decision)),
+            InformationInput = collect(1:nparts(id, :InformationInput)),
+            Utility = collect(1:nparts(id, :Utility)),
+            UtilityInput = collect(1:nparts(id, :UtilityInput)),
+            DecisionPrecedence = collect(1:nparts(id, :DecisionPrecedence)),
+        ),
+        s, s
+    )
+    vmap = Dict{Symbol, Symbol}(
+        variable_name(id, v) => variable_name(id, v)
+            for v in parts(id, :Variable)
+    )
+    smaps = Dict{Symbol, Dict{Symbol, Symbol}}(
+        variable_name(id, v) => Dict{Symbol, Symbol}(
+            st => st
+                for st in
+                states(
+                    id,
+                    v
+                )
+        )
+            for v in parts(id, :Variable)
+    )
+    dmap = Dict{Symbol, Symbol}(
+        decision_name(id, d) => decision_name(id, d)
+            for d in parts(id, :Decision)
+    )
+    umap = Dict{Symbol, Symbol}(
+        utility_name(id, u) => utility_name(id, u)
+            for u in parts(id, :Utility)
+    )
     return InfluenceDiagramMorphism(id, id, f, vmap, smaps, dmap, umap)
 end
 
@@ -360,20 +432,28 @@ function compose_morphisms(f::InfluenceDiagramMorphism, g::InfluenceDiagramMorph
         throw(ArgumentError("compose_morphisms: codomain of first morphism does not equal domain of second morphism"))
     cat = infer_acset_cat(dom(f.structural_map))
     comp_map = force(compose[cat](f.structural_map, g.structural_map))
-    vmap = Dict{Symbol,Symbol}(k => g.variable_map[v] for (k, v) in f.variable_map)
-    smaps = Dict{Symbol,Dict{Symbol,Symbol}}(vname => Dict{Symbol,Symbol}(st => g.state_maps[f.variable_map[vname]][t]
-                                                                          for (st, t) in sm)
-                                             for (vname, sm) in f.state_maps)
-    dmap = Dict{Symbol,Symbol}(k => g.decision_map[v] for (k, v) in f.decision_map)
-    umap = Dict{Symbol,Symbol}(k => g.utility_map[v] for (k, v) in f.utility_map)
-    return InfluenceDiagramMorphism(f.dom_diagram, g.codom_diagram, comp_map, vmap, smaps,
-                                    dmap, umap)
+    vmap = Dict{Symbol, Symbol}(k => g.variable_map[v] for (k, v) in f.variable_map)
+    smaps = Dict{Symbol, Dict{Symbol, Symbol}}(
+        vname => Dict{Symbol, Symbol}(
+            st => g.state_maps[f.variable_map[vname]][t]
+                for (st, t) in sm
+        )
+            for (vname, sm) in f.state_maps
+    )
+    dmap = Dict{Symbol, Symbol}(k => g.decision_map[v] for (k, v) in f.decision_map)
+    umap = Dict{Symbol, Symbol}(k => g.utility_map[v] for (k, v) in f.utility_map)
+    return InfluenceDiagramMorphism(
+        f.dom_diagram, g.codom_diagram, comp_map, vmap, smaps,
+        dmap, umap
+    )
 end
 
 compose(f::InfluenceDiagramMorphism, g::InfluenceDiagramMorphism) = compose_morphisms(f, g)
-function compose(f::InfluenceDiagramMorphism, g::InfluenceDiagramMorphism,
-                 hs::InfluenceDiagramMorphism...)
-    return foldl(compose_morphisms, hs; init=compose_morphisms(f, g))
+function compose(
+        f::InfluenceDiagramMorphism, g::InfluenceDiagramMorphism,
+        hs::InfluenceDiagramMorphism...
+    )
+    return foldl(compose_morphisms, hs; init = compose_morphisms(f, g))
 end
 ⋅(f::InfluenceDiagramMorphism, g::InfluenceDiagramMorphism) = compose_morphisms(f, g)
 
@@ -385,9 +465,11 @@ Whether `m.structural_map` is a natural 9-sort transformation from
 agreeing with `m.variable_map`, `m.state_maps`, `m.decision_map`, and `m.utility_map`.
 """
 function is_valid_morphism(m::InfluenceDiagramMorphism)
-    return _id_morphism_validation_error(m.dom_diagram, m.codom_diagram, m.structural_map,
-                                         m.variable_map, m.state_maps, m.decision_map,
-                                         m.utility_map) === nothing
+    return _id_morphism_validation_error(
+        m.dom_diagram, m.codom_diagram, m.structural_map,
+        m.variable_map, m.state_maps, m.decision_map,
+        m.utility_map
+    ) === nothing
 end
 
 """
@@ -404,26 +486,36 @@ end
 # Kernel and utility pushforward
 ################################
 
-function pushforward_kernels(m::InfluenceDiagramMorphism, kernels::AbstractDict;
-                             weights=nothing, atol::Real=DEFAULT_ATOL)
+function pushforward_kernels(
+        m::InfluenceDiagramMorphism, kernels::AbstractDict;
+        weights = nothing, atol::Real = DEFAULT_ATOL
+    )
     is_valid_morphism(m) ||
         throw(ArgumentError("pushforward_kernels: morphism is not valid"))
-    return _pushforward_bn_kernels(m.dom_diagram, m.codom_diagram, m.structural_map,
-                                   kernels; weights=weights, atol=atol)
+    return _pushforward_bn_kernels(
+        m.dom_diagram, m.codom_diagram, m.structural_map,
+        kernels; weights = weights, atol = atol
+    )
 end
 
-function pushforward_kernels(m::InfluenceDiagramMorphism, model::InfluenceDiagramModel;
-                             weights=nothing, atol::Real=DEFAULT_ATOL)
+function pushforward_kernels(
+        m::InfluenceDiagramMorphism, model::InfluenceDiagramModel;
+        weights = nothing, atol::Real = DEFAULT_ATOL
+    )
     is_valid_morphism(m) ||
         throw(ArgumentError("pushforward_kernels: morphism is not valid"))
-    return _pushforward_bn_kernels(syntax(model), m.codom_diagram, m.structural_map,
-                                   _extract_model_kernels(bayes_model(model));
-                                   weights=weights, atol=atol)
+    return _pushforward_bn_kernels(
+        syntax(model), m.codom_diagram, m.structural_map,
+        _extract_model_kernels(bayes_model(model));
+        weights = weights, atol = atol
+    )
 end
 
-function _utility_slot_bijection(src_id::InfluenceDiagram, u_src::Int,
-                                 dst_id::InfluenceDiagram, u_dst::Int,
-                                 ui_comp::Vector{Int})
+function _utility_slot_bijection(
+        src_id::InfluenceDiagram, u_src::Int,
+        dst_id::InfluenceDiagram, u_dst::Int,
+        ui_comp::Vector{Int}
+    )
     src_eids = utility_input_ids(src_id, u_src)
     dst_eids = utility_input_ids(dst_id, u_dst)
     length(src_eids) == length(dst_eids) ||
@@ -431,7 +523,7 @@ function _utility_slot_bijection(src_id::InfluenceDiagram, u_src::Int,
     mapped = Int[ui_comp[e] for e in src_eids]
     allunique(mapped) ||
         throw(ArgumentError("pushforward_utilities: morphism merges distinct scope variables of utility :$(utility_name(src_id, u_src))"))
-    src_by_dst = Dict{Int,Int}(mapped[i] => i for i in eachindex(src_eids))
+    src_by_dst = Dict{Int, Int}(mapped[i] => i for i in eachindex(src_eids))
     perm = Vector{Int}(undef, length(dst_eids))
     for (j, e2) in enumerate(dst_eids)
         haskey(src_by_dst, e2) ||
@@ -460,8 +552,10 @@ weights are exact. When utilities are constant on fibers, `pushforward_utilities
 independent of `weights` and strictly functorial:
 `pushforward_utilities(compose_morphisms(f, g), U) ≈ pushforward_utilities(g, pushforward_utilities(f, U))`.
 """
-function pushforward_utilities(m::InfluenceDiagramMorphism, utilities::AbstractDict;
-                               weights=nothing)
+function pushforward_utilities(
+        m::InfluenceDiagramMorphism, utilities::AbstractDict;
+        weights = nothing
+    )
     is_valid_morphism(m) ||
         throw(ArgumentError("pushforward_utilities: morphism is not valid"))
     src_id, dst_id = m.dom_diagram, m.codom_diagram
@@ -470,7 +564,7 @@ function pushforward_utilities(m::InfluenceDiagramMorphism, utilities::AbstractD
     ui_comp = _comp_vec(m.structural_map, :UtilityInput)
 
     seen_dst_u = Set{Int}()
-    out = Dict{Symbol,TabularUtility}()
+    out = Dict{Symbol, TabularUtility}()
 
     for u_src in InfluenceDiagrams.utilities(src_id)
         u_dst = u_comp[u_src]
@@ -505,15 +599,17 @@ function pushforward_utilities(m::InfluenceDiagramMorphism, utilities::AbstractD
         ws_list = Vector{Vector{Vector}}(undef, k)
         all_rational_w = true
         for j in 1:k
-            fibs, fws = _fiber_weights(src_id, src_sc[src_for_dst[j]], dst_id, dst_sc[j],
-                                       s_comp, weights)
+            fibs, fws = _fiber_weights(
+                src_id, src_sc[src_for_dst[j]], dst_id, dst_sc[j],
+                s_comp, weights
+            )
             fibers_list[j] = fibs
             ws_list[j] = fws
             all_rational_w &= all(fw -> eltype(fw) <: Rational, fws)
         end
 
         T_el = (eltype(src_table) <: Rational && all_rational_w) ?
-               promote_type(eltype(src_table), Rational{BigInt}) : Float64
+            promote_type(eltype(src_table), Rational{BigInt}) : Float64
         dst_dims = Tuple(length(a) for a in dst_axes)
         table = zeros(T_el, dst_dims)
 
@@ -526,20 +622,24 @@ function pushforward_utilities(m::InfluenceDiagramMorphism, utilities::AbstractD
                     wt *= convert(T_el, ws_list[j][ci_dst[j]][ch[j]])
                 end
                 iszero(wt) && continue
-                fine_src_idx = ntuple(i -> fibers_list[dst_for_src[i]][ci_dst[dst_for_src[i]]][ch[dst_for_src[i]]],
-                                      k)
+                fine_src_idx = ntuple(
+                    i -> fibers_list[dst_for_src[i]][ci_dst[dst_for_src[i]]][ch[dst_for_src[i]]],
+                    k
+                )
                 acc += wt * convert(T_el, src_table[fine_src_idx...])
             end
             table[ci_dst] = acc
         end
 
         out[uname_dst] = T_el <: Rational ? TabularUtility{T_el}(dst_axes, table) :
-                         TabularUtility(dst_axes, table)
+            TabularUtility(dst_axes, table)
     end
     return out
 end
 
-function pushforward_utilities(m::InfluenceDiagramMorphism, model::InfluenceDiagramModel;
-                               weights=nothing)
-    return pushforward_utilities(m, bound_utilities(model); weights=weights)
+function pushforward_utilities(
+        m::InfluenceDiagramMorphism, model::InfluenceDiagramModel;
+        weights = nothing
+    )
+    return pushforward_utilities(m, bound_utilities(model); weights = weights)
 end

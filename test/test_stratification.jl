@@ -1,35 +1,43 @@
 using Catlab.CategoricalAlgebra: ACSetTransformation, force, is_natural, infer_acset_cat
 
 function _strat_umbrella_chance()
-    id = influence_diagram(:Weather => [:sunny, :rainy],
-                           :Forecast => [:sunny, :cloudy, :rainy];
-                           mechanisms=[:Weather => (), :Forecast => :Weather], closed=false)
-    return Open(id; outputs=[:Weather, :Forecast], observed=[:Forecast])
+    id = influence_diagram(
+        :Weather => [:sunny, :rainy],
+        :Forecast => [:sunny, :cloudy, :rainy];
+        mechanisms = [:Weather => (), :Forecast => :Weather], closed = false
+    )
+    return Open(id; outputs = [:Weather, :Forecast], observed = [:Forecast])
 end
 
 function _strat_umbrella_decision()
-    id = influence_diagram(:Weather => [:sunny, :rainy],
-                           :Forecast => [:sunny, :cloudy, :rainy],
-                           :Umbrella => [:take, :leave]; decisions=[:Umbrella => :Forecast],
-                           utilities=[:U => (:Weather, :Umbrella)], closed=false)
-    return Open(id; inputs=[:Weather, :Forecast], observed=[:Forecast])
+    id = influence_diagram(
+        :Weather => [:sunny, :rainy],
+        :Forecast => [:sunny, :cloudy, :rainy],
+        :Umbrella => [:take, :leave]; decisions = [:Umbrella => :Forecast],
+        utilities = [:U => (:Weather, :Umbrella)], closed = false
+    )
+    return Open(id; inputs = [:Weather, :Forecast], observed = [:Forecast])
 end
 
 function _strat_two_stage_test()
-    id = influence_diagram(:Oil => [:dry, :wet], :Test => [:test, :skip],
-                           :Result => [:pos, :neg, :none];
-                           mechanisms=[:Oil => (), :Result => (:Oil, :Test)],
-                           decisions=[:Test => Symbol[]], utilities=[:TestCost => :Test],
-                           closed=false)
-    return Open(id; outputs=[:Oil, :Test, :Result], observed=[:Test, :Result])
+    id = influence_diagram(
+        :Oil => [:dry, :wet], :Test => [:test, :skip],
+        :Result => [:pos, :neg, :none];
+        mechanisms = [:Oil => (), :Result => (:Oil, :Test)],
+        decisions = [:Test => Symbol[]], utilities = [:TestCost => :Test],
+        closed = false
+    )
+    return Open(id; outputs = [:Oil, :Test, :Result], observed = [:Test, :Result])
 end
 
 function _strat_two_stage_drill()
-    id = influence_diagram(:Oil => [:dry, :wet], :Test => [:test, :skip],
-                           :Result => [:pos, :neg, :none], :Drill => [:drill, :dont];
-                           decisions=[:Drill => (:Test, :Result)],
-                           utilities=[:Payoff => (:Oil, :Drill)], closed=false)
-    return Open(id; inputs=[:Oil, :Test, :Result], observed=[:Test, :Result])
+    id = influence_diagram(
+        :Oil => [:dry, :wet], :Test => [:test, :skip],
+        :Result => [:pos, :neg, :none], :Drill => [:drill, :dont];
+        decisions = [:Drill => (:Test, :Result)],
+        utilities = [:Payoff => (:Oil, :Drill)], closed = false
+    )
+    return Open(id; inputs = [:Oil, :Test, :Result], observed = [:Test, :Result])
 end
 
 @testset "Influence-diagram stratification via 9-sort Catlab pullbacks" begin
@@ -43,7 +51,7 @@ end
         @test nparts(u, :InformationInput) == nparts(id, :InformationInput)
         @test nparts(u, :UtilityInput) == nparts(id, :UtilityInput)
 
-        type_net = id_type_net(; variable_types=[:local])
+        type_net = id_type_net(; variable_types = [:local])
         @test nparts(type_net, :Variable) == 1
         @test nparts(type_net, :State) == 1
         @test nparts(type_net, :Mechanism) == 1
@@ -59,29 +67,33 @@ end
         add_precedence!(id_prec, :Test => :Drill)
 
         tm = typed_influence_diagram(id_prec, type_net)
-        ts_seq = stratum_influence_diagram([:north, :south], type_net;
-                                           decision_order=:sequential)
-        ts_none = stratum_influence_diagram([:north, :south], type_net;
-                                            decision_order=:none)
+        ts_seq = stratum_influence_diagram(
+            [:north, :south], type_net;
+            decision_order = :sequential
+        )
+        ts_none = stratum_influence_diagram(
+            [:north, :south], type_net;
+            decision_order = :none
+        )
         @test tm isa TypedInfluenceDiagram
         @test ts_seq isa TypedInfluenceDiagram
         @test is_natural(tm.type_map)
         @test is_natural(ts_seq.type_map)
         @test is_natural(ts_none.type_map)
         @test nparts(ts_seq.diagram, :DecisionPrecedence) ==
-              nparts(ts_none.diagram, :DecisionPrecedence) + 1
+            nparts(ts_none.diagram, :DecisionPrecedence) + 1
         @test occursin("TypedInfluenceDiagram", sprint(show, tm))
 
         strat = stratify(tm, ts_seq)
         @test strat isa StratifiedInfluenceDiagram
         @test occursin("StratifiedInfluenceDiagram", sprint(show, strat))
-        @test validate(strat.diagram; closed=true, unique_names=true) === nothing
+        @test validate(strat.diagram; closed = true, unique_names = true) === nothing
         @test is_natural(strat.proj1)
         @test is_natural(strat.proj2)
 
         cat = infer_acset_cat(codom(tm.type_map))
         @test force(compose[cat](strat.proj1, tm.type_map)) ==
-              force(compose[cat](strat.proj2, ts_seq.type_map))
+            force(compose[cat](strat.proj2, ts_seq.type_map))
         @test unlabel_influence_diagram(strat.diagram) == apex(strat.pullback_cone)
 
         @test nparts(strat.diagram, :Variable) == 2 * nparts(id_prec, :Variable)
@@ -94,30 +106,42 @@ end
 
         # Overloads accepting explicit ACSetTransformation, NamedTuple, and Dict specs.
         @test is_isomorphic(stratify(id_prec, ts_seq, tm.type_map).diagram, strat.diagram)
-        @test is_isomorphic(stratify(id_prec, ts_seq,
-                                     (variable_types=Dict(:Oil => :local),)).diagram,
-                            strat.diagram)
-        @test is_isomorphic(stratify(id_prec, ts_seq, Dict(:Oil => :local)).diagram,
-                            strat.diagram)
+        @test is_isomorphic(
+            stratify(
+                id_prec, ts_seq,
+                (variable_types = Dict(:Oil => :local),)
+            ).diagram,
+            strat.diagram
+        )
+        @test is_isomorphic(
+            stratify(id_prec, ts_seq, Dict(:Oil => :local)).diagram,
+            strat.diagram
+        )
 
         # Cross-stratum information coupling via pullback on InformationInput.
-        strat_info = stratify(umbrella_diagram(), [:p1, :p2];
-                              info_coupled_edges=[:Forecast => :Umbrella],
-                              info_coupling=[:p1 => :p2])
-        @test validate(strat_info.diagram; closed=true, unique_names=true) === nothing
+        strat_info = stratify(
+            umbrella_diagram(), [:p1, :p2];
+            info_coupled_edges = [:Forecast => :Umbrella],
+            info_coupling = [:p1 => :p2]
+        )
+        @test validate(strat_info.diagram; closed = true, unique_names = true) === nothing
         @test information_names(strat_info.diagram, :Umbrella_p1) == [:Forecast_p1]
         @test information_names(strat_info.diagram, :Umbrella_p2) ==
-              [:Forecast_p2, :Forecast_p1]
+            [:Forecast_p2, :Forecast_p1]
 
         # Non-natural map rejected by TypedInfluenceDiagram inner constructor.
-        bad_tn = id_type_net(; variable_types=[:a, :b])
+        bad_tn = id_type_net(; variable_types = [:a, :b])
         bad_id = umbrella_diagram()
-        bad_map = ACSetTransformation((Variable=[1, 2, 1], State=[1, 1, 1, 1, 1, 1, 1],
-                                       Mechanism=[1, 2], Input=[1], Decision=[1],
-                                       InformationInput=[1], Utility=[1],
-                                       UtilityInput=[1, 1], DecisionPrecedence=Int[]),
-                                      unlabel_influence_diagram(bad_id),
-                                      unlabel_influence_diagram(bad_tn))
+        bad_map = ACSetTransformation(
+            (
+                Variable = [1, 2, 1], State = [1, 1, 1, 1, 1, 1, 1],
+                Mechanism = [1, 2], Input = [1], Decision = [1],
+                InformationInput = [1], Utility = [1],
+                UtilityInput = [1, 1], DecisionPrecedence = Int[],
+            ),
+            unlabel_influence_diagram(bad_id),
+            unlabel_influence_diagram(bad_tn)
+        )
         @test !is_natural(bad_map)
         @test_throws ArgumentError TypedInfluenceDiagram(bad_id, bad_tn, bad_map)
     end
@@ -142,23 +166,25 @@ end
         @test ev.target === :pullback
         @test ev.witness.commutes === true
         @test ev.witness.base_summary ==
-              (variables=3, mechanisms=0, decisions=1, utilities=1)
+            (variables = 3, mechanisms = 0, decisions = 1, utilities = 1)
         @test ev.witness.strata_summary.variables == 2
         @test ev.witness.pullback_summary ==
-              (variables=6, mechanisms=0, decisions=2, utilities=2)
+            (variables = 6, mechanisms = 0, decisions = 2, utilities = 2)
         # Mutating returned history copy does not mutate open_s.
         push!(hist, IDEvent(:open, :fake))
         @test length(history(open_s)) == 2
 
         # Mathematical equality and hash ignore provenance history.
-        fresh = Open(apex(open_s); inputs=inputs(open_s), outputs=outputs(open_s),
-                     observed=observed_inputs(open_s))
+        fresh = Open(
+            apex(open_s); inputs = inputs(open_s), outputs = outputs(open_s),
+            observed = observed_inputs(open_s)
+        )
         @test history(fresh) != history(open_s)
         @test open_s == fresh
         @test hash(open_s) == hash(fresh)
 
         # derivation_card renders the :stratify event and witness cleanly.
-        card = derivation_card(open_s; title="Stratified umbrella decision")
+        card = derivation_card(open_s; title = "Stratified umbrella decision")
         @test occursin("# Derivation card: Stratified umbrella decision", card)
         @test occursin("`stratify`", card)
         @test occursin("commutes=true", card)
@@ -192,16 +218,18 @@ end
         @test validate(lhs_ts.diagram) === nothing
         @test validate(rhs_ts) === nothing
         @test output_observability(sT1.diagram) ==
-              [:hidden, :observed, :observed, :hidden, :observed, :observed]
+            [:hidden, :observed, :observed, :hidden, :observed, :observed]
         @test input_observability(sT2.diagram) == output_observability(sT1.diagram)
         @test is_isomorphic(apex(lhs_ts.diagram), apex(rhs_ts))
 
         # 3. Tensor distributivity: stratify(A ⊗ B2, S) ≅ stratify(A, S) ⊗ stratify(B2, S)
         # Use disjointly named open diagram C alongside A.
-        C_id = influence_diagram(:Sensor => [:low, :high], :Act => [:off, :on];
-                                 mechanisms=[:Sensor => ()], decisions=[:Act => :Sensor],
-                                 utilities=[:Cost => :Act], closed=false)
-        C = Open(C_id; outputs=[:Sensor, :Act], observed=[:Sensor])
+        C_id = influence_diagram(
+            :Sensor => [:low, :high], :Act => [:off, :on];
+            mechanisms = [:Sensor => ()], decisions = [:Act => :Sensor],
+            utilities = [:Cost => :Act], closed = false
+        )
+        C = Open(C_id; outputs = [:Sensor, :Act], observed = [:Sensor])
         lhs_ten = stratify(A ⊗ C, [:p1, :p2])
         sA_p = stratify(A, [:p1, :p2])
         sC = stratify(C, [:p1, :p2])
@@ -217,53 +245,87 @@ end
     @testset "Shared regional decision vs per-stratum local decisions" begin
         # Regional manager chooses one regional action affecting all local patches,
         # incurring one regional cost plus additive per-patch conservation benefits.
-        base_id = influence_diagram(:RegionalAction => [:low, :high],
-                                    :PatchHealth => [:poor, :good];
-                                    mechanisms=[:PatchHealth => :RegionalAction],
-                                    decisions=[:RegionalAction => Symbol[]],
-                                    utilities=[:RegionalCost => :RegionalAction,
-                                               :PatchBenefit => (:RegionalAction,
-                                                                 :PatchHealth)])
+        base_id = influence_diagram(
+            :RegionalAction => [:low, :high],
+            :PatchHealth => [:poor, :good];
+            mechanisms = [:PatchHealth => :RegionalAction],
+            decisions = [:RegionalAction => Symbol[]],
+            utilities = [
+                :RegionalCost => :RegionalAction,
+                :PatchBenefit => (
+                    :RegionalAction,
+                    :PatchHealth,
+                ),
+            ]
+        )
 
-        strat_reg = stratify(base_id, [:p1, :p2, :p3]; shared_variables=[:RegionalAction],
-                             shared_utilities=[:RegionalCost])
-        @test validate(strat_reg.diagram; closed=true, unique_names=true) === nothing
+        strat_reg = stratify(
+            base_id, [:p1, :p2, :p3]; shared_variables = [:RegionalAction],
+            shared_utilities = [:RegionalCost]
+        )
+        @test validate(strat_reg.diagram; closed = true, unique_names = true) === nothing
         # Exactly 1 shared regional decision and 1 shared regional cost!
         @test decision_names(strat_reg.diagram) == [:RegionalAction]
         @test sort(utility_names(strat_reg.diagram)) ==
-              [:PatchBenefit_p1, :PatchBenefit_p2, :PatchBenefit_p3, :RegionalCost]
+            [:PatchBenefit_p1, :PatchBenefit_p2, :PatchBenefit_p3, :RegionalCost]
         @test sort(variable_names(strat_reg.diagram)) ==
-              [:PatchHealth_p1, :PatchHealth_p2, :PatchHealth_p3, :RegionalAction]
-        @test variable_name.(Ref(strat_reg.diagram),
-                             parents(strat_reg.diagram, :PatchHealth_p2)) ==
-              [:RegionalAction]
+            [:PatchHealth_p1, :PatchHealth_p2, :PatchHealth_p3, :RegionalAction]
+        @test variable_name.(
+            Ref(strat_reg.diagram),
+            parents(strat_reg.diagram, :PatchHealth_p2)
+        ) ==
+            [:RegionalAction]
 
         # Optimize with exact model semantics: 1 regional decision means both DVE and
         # ExhaustivePolicySearch work directly without any no-forgetting repair.
         base_m = InfluenceDiagramModel(base_id)
-        base_m = bind_cpt(base_m, :PatchHealth => [3//4 1//4; 1//4 3//4])
-        base_m = bind_utility(base_m,
-                              :RegionalCost => TabularUtility([FiniteAxis(:RegionalAction,
-                                                                          [:low, :high])],
-                                                              Rational{Int}[0 // 1,
-                                                                            -40 // 1]))
-        base_m = bind_utility(base_m,
-                              :PatchBenefit => TabularUtility([FiniteAxis(:RegionalAction,
-                                                                          [:low, :high]),
-                                                               FiniteAxis(:PatchHealth,
-                                                                          [:poor, :good])],
-                                                              Rational{Int}[0//1 60//1;
-                                                                            0//1 60//1]))
+        base_m = bind_cpt(base_m, :PatchHealth => [3 // 4 1 // 4; 1 // 4 3 // 4])
+        base_m = bind_utility(
+            base_m,
+            :RegionalCost => TabularUtility(
+                [
+                    FiniteAxis(
+                        :RegionalAction,
+                        [:low, :high]
+                    ),
+                ],
+                Rational{Int}[
+                    0 // 1,
+                    -40 // 1,
+                ]
+            )
+        )
+        base_m = bind_utility(
+            base_m,
+            :PatchBenefit => TabularUtility(
+                [
+                    FiniteAxis(
+                        :RegionalAction,
+                        [:low, :high]
+                    ),
+                    FiniteAxis(
+                        :PatchHealth,
+                        [:poor, :good]
+                    ),
+                ],
+                Rational{Int}[
+                    0 // 1 60 // 1;
+                    0 // 1 60 // 1
+                ]
+            )
+        )
         # Single patch: low -> 0 + 0.25*60 = 15; high -> -40 + 0.75*60 = 5 => low wins (15)!
-        sol_1 = optimize(base_m; backend=DecisionVariableElimination(; stable=true))
+        sol_1 = optimize(base_m; backend = DecisionVariableElimination(; stable = true))
         @test sol_1.expected_utility == 15.0
 
         # 3 patches sharing 1 regional cost:
         # low -> 0 + 3*15 = 45; high -> -40 + 3*45 = 95 => high wins (95)!!
-        reg_m = stratify(base_m, [:p1, :p2, :p3]; shared_variables=[:RegionalAction],
-                         shared_utilities=[:RegionalCost])
-        sol_reg_dve = optimize(reg_m; backend=DecisionVariableElimination(; stable=true))
-        sol_reg_ex = optimize(reg_m; backend=ExhaustivePolicySearch())
+        reg_m = stratify(
+            base_m, [:p1, :p2, :p3]; shared_variables = [:RegionalAction],
+            shared_utilities = [:RegionalCost]
+        )
+        sol_reg_dve = optimize(reg_m; backend = DecisionVariableElimination(; stable = true))
+        sol_reg_ex = optimize(reg_m; backend = ExhaustivePolicySearch())
         @test sol_reg_dve.expected_utility == 95.0
         @test sol_reg_ex.expected_utility == 95.0
 
@@ -271,25 +333,33 @@ end
         loc_m = stratify(base_m, [:p1, :p2, :p3])
         @test length(decisions(syntax(loc_m))) == 3
         @test length(utilities(syntax(loc_m))) == 6
-        sol_loc = optimize(loc_m; backend=ExhaustivePolicySearch())
+        sol_loc = optimize(loc_m; backend = ExhaustivePolicySearch())
         @test sol_loc.expected_utility == 3 * 15.0
     end
 
     @testset "Exact additive utility decomposition (including exact Rational arithmetic)" begin
         # Exact Rational umbrella model (binary Forecast for tiny exhaustive search on 3 patches).
-        id = influence_diagram(:Weather => [:sunny, :rainy], :Forecast => [:good, :bad],
-                               :Umbrella => [:take, :leave];
-                               mechanisms=[:Forecast => :Weather],
-                               decisions=[:Umbrella => :Forecast],
-                               utilities=[:U => (:Weather, :Umbrella)])
+        id = influence_diagram(
+            :Weather => [:sunny, :rainy], :Forecast => [:good, :bad],
+            :Umbrella => [:take, :leave];
+            mechanisms = [:Forecast => :Weather],
+            decisions = [:Umbrella => :Forecast],
+            utilities = [:U => (:Weather, :Umbrella)]
+        )
         m = InfluenceDiagramModel(id)
         m = bind_kernel(m, :Weather => state(space(m, :Weather), [3 // 5, 2 // 5]))
-        m = bind_cpt(m, :Forecast => [4//5 1//5; 1//4 3//4])
-        u_tab = Rational{Int}[20//1 100//1; 70//1 0//1]
-        m = bind_utility(m,
-                         :U => TabularUtility([FiniteAxis(:Weather, [:sunny, :rainy]),
-                                               FiniteAxis(:Umbrella, [:take, :leave])],
-                                              u_tab))
+        m = bind_cpt(m, :Forecast => [4 // 5 1 // 5; 1 // 4 3 // 4])
+        u_tab = Rational{Int}[20 // 1 100 // 1; 70 // 1 0 // 1]
+        m = bind_utility(
+            m,
+            :U => TabularUtility(
+                [
+                    FiniteAxis(:Weather, [:sunny, :rainy]),
+                    FiniteAxis(:Umbrella, [:take, :leave]),
+                ],
+                u_tab
+            )
+        )
 
         # Exact expected utility of 1 patch:
         # P(sunny, good) = 12/25, P(rainy, good) = 1/10 = 5/50 -> wait:
@@ -297,7 +367,7 @@ end
         # Forecast=bad: leave gives 3/25*100 + 3/10*0 = 12; take gives 3/25*20 + 3/10*70 = 12/5 + 21 = 117/5 = 23.4 -> take (23.4)
         # Total exact V* = 48 + 117/5 = 357/5 = 71.4
         v_exact = 357 // 5
-        sol_base = optimize(m; backend=DecisionVariableElimination(; stable=true))
+        sol_base = optimize(m; backend = DecisionVariableElimination(; stable = true))
         @test sol_base.expected_utility == Float64(v_exact)
 
         # 1. Independent 2-patch stratification (unweighted: w = [1, 1])
@@ -305,12 +375,12 @@ end
         @test utility(m2, :U_p1) isa TabularUtility{Rational{Int}}
         @test utility(m2, :U_p2) isa TabularUtility{Rational{Int}}
         @test last(history(m2)).kind === :stratify
-        sol2_ex = optimize(m2; backend=ExhaustivePolicySearch())
+        sol2_ex = optimize(m2; backend = ExhaustivePolicySearch())
         @test sol2_ex.expected_utility ≈ Float64(2 * v_exact)
 
         # With no_forgetting = true, DecisionVariableElimination also solves it directly!
-        m2_nf = stratify(m, [:p1, :p2]; no_forgetting=true)
-        sol2_dve = optimize(m2_nf; backend=DecisionVariableElimination(; stable=true))
+        m2_nf = stratify(m, [:p1, :p2]; no_forgetting = true)
+        sol2_dve = optimize(m2_nf; backend = DecisionVariableElimination(; stable = true))
         @test sol2_dve.expected_utility == Float64(2 * v_exact)
 
         # Verify interpret on closed Open(syntax(m2)) matches V* exactly!
@@ -320,7 +390,7 @@ end
 
         # 2. Weighted 3-patch stratification with exact Rational weights!
         ws = Dict(:p1 => 1 // 2, :p2 => 1 // 3, :p3 => 1 // 6)
-        m3, w3 = stratify_with_witness(m, [:p1, :p2, :p3]; weights=ws)
+        m3, w3 = stratify_with_witness(m, [:p1, :p2, :p3]; weights = ws)
         @test utility(m3, :U_p1) isa TabularUtility{Rational{Int}}
         @test utility(m3, :U_p2) isa TabularUtility{Rational{Int}}
         @test utility(m3, :U_p3) isa TabularUtility{Rational{Int}}
@@ -329,17 +399,19 @@ end
         @test utility(m3, :U_p3).table == (1 // 6) .* u_tab
 
         expected_3 = (1 // 2 + 1 // 3 + 1 // 6) * v_exact
-        sol3_ex = optimize(m3; backend=ExhaustivePolicySearch())
+        sol3_ex = optimize(m3; backend = ExhaustivePolicySearch())
         @test sol3_ex.expected_utility ≈ Float64(expected_3)
-        m3_nf = stratify(m, [:p1, :p2, :p3]; weights=ws, no_forgetting=true)
-        sol3_dve = optimize(m3_nf; backend=DecisionVariableElimination(; stable=true))
+        m3_nf = stratify(m, [:p1, :p2, :p3]; weights = ws, no_forgetting = true)
+        sol3_dve = optimize(m3_nf; backend = DecisionVariableElimination(; stable = true))
         @test sol3_dve.expected_utility == Float64(expected_3)
 
         # Non-unit sum exact Rational weights: w = [2//1, 3//2, 5//2] (sum = 6)
         ws2 = Dict(:p1 => 2 // 1, :p2 => 3 // 2, :p3 => 5 // 2)
-        m3_scaled = stratify(m, [:p1, :p2, :p3]; weights=ws2, no_forgetting=true)
-        sol3_scaled = optimize(m3_scaled;
-                               backend=DecisionVariableElimination(; stable=true))
+        m3_scaled = stratify(m, [:p1, :p2, :p3]; weights = ws2, no_forgetting = true)
+        sol3_scaled = optimize(
+            m3_scaled;
+            backend = DecisionVariableElimination(; stable = true)
+        )
         @test sol3_scaled.expected_utility == Float64(6 * v_exact)
 
         # Interpret matches optimize on weighted 3-patch stratified diagram.
@@ -347,16 +419,22 @@ end
         @test only(reward(rk3)) ≈ Float64(expected_3)
 
         # 3. FunctionUtility additive lifting
-        fn_u = Dict{Symbol,AbstractUtility}(:U => FunctionUtility([:Weather, :Umbrella],
-                                                                  (w, a) -> (w === :sunny &&
-                                                                             a === :leave ?
-                                                                             100.0 :
-                                                                             w === :rainy &&
-                                                                             a === :take ?
-                                                                             70.0 :
-                                                                             w === :sunny ?
-                                                                             20.0 : 0.0)))
-        lifted_fn = lift_utilities(w2, fn_u; weights=Dict(:p1 => 2.0, :p2 => 0.5))
+        fn_u = Dict{Symbol, AbstractUtility}(
+            :U => FunctionUtility(
+                [:Weather, :Umbrella],
+                (w, a) -> (
+                    w === :sunny &&
+                        a === :leave ?
+                        100.0 :
+                        w === :rainy &&
+                        a === :take ?
+                        70.0 :
+                        w === :sunny ?
+                        20.0 : 0.0
+                )
+            )
+        )
+        lifted_fn = lift_utilities(w2, fn_u; weights = Dict(:p1 => 2.0, :p2 => 0.5))
         @test lifted_fn[:U_p1] isa FunctionUtility
         @test utility_value(lifted_fn[:U_p1], :sunny, :leave) == 200.0
         @test utility_value(lifted_fn[:U_p2], :rainy, :take) == 35.0
@@ -366,11 +444,13 @@ end
         # Disease/pest management diagram:
         # Treat (action) -> Risk (low/high) -> Outbreak (none/severe)
         # Utility U(Treat, Outbreak): treating costs 12, severe outbreak costs 100.
-        base_id = influence_diagram(:Treat => [:skip, :treat], :Risk => [:low, :high],
-                                    :Outbreak => [:none, :severe];
-                                    mechanisms=[:Risk => :Treat, :Outbreak => :Risk],
-                                    decisions=[:Treat => Symbol[]],
-                                    utilities=[:U => (:Treat, :Outbreak)])
+        base_id = influence_diagram(
+            :Treat => [:skip, :treat], :Risk => [:low, :high],
+            :Outbreak => [:none, :severe];
+            mechanisms = [:Risk => :Treat, :Outbreak => :Risk],
+            decisions = [:Treat => Symbol[]],
+            utilities = [:U => (:Treat, :Outbreak)]
+        )
         base_m = InfluenceDiagramModel(base_id)
         # Skipping treatment -> high risk (0.9); treating -> low risk (0.9).
         base_m = bind_cpt(base_m, :Risk => [0.1 0.9; 0.9 0.1])
@@ -389,48 +469,70 @@ end
         # severe even if p2 treats! So treating p1 saves BOTH p1 and p2!!
         base_m = bind_utility(base_m, :U => [0.0 -100.0; -60.0 -160.0])
 
-        sol_single = optimize(base_m; backend=ExhaustivePolicySearch())
+        sol_single = optimize(base_m; backend = ExhaustivePolicySearch())
         @test sol_single.expected_utility ≈ -73.0
-        @test sol_single.strategy[:Treat] == DeterministicPolicy(:Treat, FiniteAxis[],
-                                                                 FiniteAxis(:Treat,
-                                                                            [:skip,
-                                                                             :treat]),
-                                                                 :skip)
+        @test sol_single.strategy[:Treat] == DeterministicPolicy(
+            :Treat, FiniteAxis[],
+            FiniteAxis(
+                :Treat,
+                [
+                    :skip,
+                    :treat,
+                ]
+            ),
+            :skip
+        )
 
         # 1. Spillover via :pooled with deterministic any-high pool_fn:
         # Outbreak_p2 sees high risk if EITHER Risk_p2 OR Risk_p1 is high!
         any_high = sts -> (:high in sts ? :high : :low)
-        m_spill_pool = stratify(base_m, [:p1, :p2]; coupled_edges=[:Risk => :Outbreak],
-                                coupling=[:p1 => :p2], template=:pooled, pool_fn=any_high)
-        @test variable_name.(Ref(syntax(m_spill_pool)),
-                             parents(syntax(m_spill_pool), :Outbreak_p2)) ==
-              [:Risk_p2, :Risk_p1]
+        m_spill_pool = stratify(
+            base_m, [:p1, :p2]; coupled_edges = [:Risk => :Outbreak],
+            coupling = [:p1 => :p2], template = :pooled, pool_fn = any_high
+        )
+        @test variable_name.(
+            Ref(syntax(m_spill_pool)),
+            parents(syntax(m_spill_pool), :Outbreak_p2)
+        ) ==
+            [:Risk_p2, :Risk_p1]
 
         # Compare optimal downstream action on p2 when upstream p1 is fixed to :skip vs :treat!
         m_p1_skip = do_intervention(m_spill_pool, :Treat_p1 => :skip)
         m_p1_treat = do_intervention(m_spill_pool, :Treat_p1 => :treat)
-        sol_given_skip = optimize(m_p1_skip; backend=ExhaustivePolicySearch())
-        sol_given_treat = optimize(m_p1_treat; backend=ExhaustivePolicySearch())
+        sol_given_skip = optimize(m_p1_skip; backend = ExhaustivePolicySearch())
+        sol_given_treat = optimize(m_p1_treat; backend = ExhaustivePolicySearch())
 
         # When p1 skips, Risk_p1 is almost always high (0.9), so treating p2 barely helps -> p2 skips!
         @test sol_given_skip.strategy[:Treat_p2] ==
-              DeterministicPolicy(:Treat_p2, FiniteAxis[],
-                                  FiniteAxis(:Treat_p2, [:skip, :treat]), :skip)
+            DeterministicPolicy(
+            :Treat_p2, FiniteAxis[],
+            FiniteAxis(:Treat_p2, [:skip, :treat]), :skip
+        )
         # When p1 treats, Risk_p1 is low (0.9), so treating p2 strongly reduces Outbreak_p2,
         # and downstream value increases dramatically compared to when p1 skipped!
         @test sol_given_treat.expected_utility > sol_given_skip.expected_utility
 
         # Now make p2's treatment cheaper (cost = 45) so upstream action flips p2's optimal action!
-        u_p2_cheaper = TabularUtility([FiniteAxis(:Treat, [:skip, :treat]),
-                                       FiniteAxis(:Outbreak, [:none, :severe])],
-                                      [0.0 -100.0; -45.0 -145.0])
-        m_spill_flip = stratify(base_m, [:p1, :p2]; coupled_edges=[:Risk => :Outbreak],
-                                coupling=[:p1 => :p2], template=:pooled, pool_fn=any_high,
-                                utility_per_stratum=Dict(:p2 => Dict(:U => u_p2_cheaper)))
-        sol_flip_skip = optimize(do_intervention(m_spill_flip, :Treat_p1 => :skip);
-                                 backend=ExhaustivePolicySearch())
-        sol_flip_treat = optimize(do_intervention(m_spill_flip, :Treat_p1 => :treat);
-                                  backend=ExhaustivePolicySearch())
+        u_p2_cheaper = TabularUtility(
+            [
+                FiniteAxis(:Treat, [:skip, :treat]),
+                FiniteAxis(:Outbreak, [:none, :severe]),
+            ],
+            [0.0 -100.0; -45.0 -145.0]
+        )
+        m_spill_flip = stratify(
+            base_m, [:p1, :p2]; coupled_edges = [:Risk => :Outbreak],
+            coupling = [:p1 => :p2], template = :pooled, pool_fn = any_high,
+            utility_per_stratum = Dict(:p2 => Dict(:U => u_p2_cheaper))
+        )
+        sol_flip_skip = optimize(
+            do_intervention(m_spill_flip, :Treat_p1 => :skip);
+            backend = ExhaustivePolicySearch()
+        )
+        sol_flip_treat = optimize(
+            do_intervention(m_spill_flip, :Treat_p1 => :treat);
+            backend = ExhaustivePolicySearch()
+        )
         # When p1 skips, treating p2 only lowers P(severe_p2) by 0.1*(0.8-0.1)*0.8 = 0.056 -> saves 5.6 < 45 => p2 skips!
         @test sol_flip_skip.strategy[:Treat_p2].table[] === :skip
         # When p1 treats, treating p2 lowers P(severe_p2) by 0.9*(0.8-0.1)*0.8 = 0.504 -> saves 50.4 > 45 => p2 treats!
@@ -438,14 +540,18 @@ end
         @test sol_flip_treat.expected_utility > sol_flip_skip.expected_utility
 
         # 2. Spillover via :conditional_coupling with coupling_strength = 0.6!
-        m_spill_cc = stratify(base_m, [:p1, :p2]; coupled_edges=[:Risk => :Outbreak],
-                              coupling=[:p1 => :p2], template=:conditional_coupling,
-                              coupling_strength=0.6,
-                              utility_per_stratum=Dict(:p2 => Dict(:U => u_p2_cheaper)))
-        sol_cc = optimize(m_spill_cc; backend=ExhaustivePolicySearch())
-        sol_cc_nf = optimize(with_no_forgetting(m_spill_cc);
-                             backend=DecisionVariableElimination())
-        @test sol_cc_nf.expected_utility >= sol_cc.expected_utility - 1e-10
+        m_spill_cc = stratify(
+            base_m, [:p1, :p2]; coupled_edges = [:Risk => :Outbreak],
+            coupling = [:p1 => :p2], template = :conditional_coupling,
+            coupling_strength = 0.6,
+            utility_per_stratum = Dict(:p2 => Dict(:U => u_p2_cheaper))
+        )
+        sol_cc = optimize(m_spill_cc; backend = ExhaustivePolicySearch())
+        sol_cc_nf = optimize(
+            with_no_forgetting(m_spill_cc);
+            backend = DecisionVariableElimination()
+        )
+        @test sol_cc_nf.expected_utility >= sol_cc.expected_utility - 1.0e-10
         # Because upstream p1 spills over 60% into p2, treating p1 benefits BOTH patches,
         # so the joint optimum chooses :treat on p1 (unlike the isolated optimum :skip!).
         @test sol_cc.strategy[:Treat_p1].table[] === :treat

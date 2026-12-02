@@ -6,13 +6,17 @@
 
 # A behavioural strategy of `id`: every decision draws its action from a random table.
 function random_behaviour(rng, id)
-    ps = Dict{Symbol,AbstractPolicy}()
+    ps = Dict{Symbol, AbstractPolicy}()
     for d in parts(id, :Decision)
         name = decision_name(id, d)
         haskey(ps, name) && continue
-        ps[name] = StochasticPolicy(name,
-                                    random_kernel(rng, FiniteSpace(info_axes(id, d)),
-                                                  FiniteSpace(action_axis(id, d))))
+        ps[name] = StochasticPolicy(
+            name,
+            random_kernel(
+                rng, FiniteSpace(info_axes(id, d)),
+                FiniteSpace(action_axis(id, d))
+            )
+        )
     end
     return Strategy(ps)
 end
@@ -32,19 +36,23 @@ end
             @test compose(interpret(A, ks, us, Strategy()), interpret(B, ks, us, β)) ≈ r
             # Never better than the deterministic optimum, with or without evidence.
             @test contextual_value(r) <=
-                  optimize(whole, ks, us; backend=ExhaustivePolicySearch()).expected_utility +
-                  1e-9
+                optimize(whole, ks, us; backend = ExhaustivePolicySearch()).expected_utility +
+                1.0e-9
             for ev in (:Weather => :rainy, :Forecast => :cloudy)
-                @test conditional_value(whole, ks, us, β; evidence=ev) <=
-                      contextual_optimize(whole, ks, us; evidence=ev).expected_utility + 1e-9
+                @test conditional_value(whole, ks, us, β; evidence = ev) <=
+                    contextual_optimize(whole, ks, us; evidence = ev).expected_utility + 1.0e-9
             end
         end
         # A deterministic policy as a point-mass table is the deterministic policy.
         id = apex(B)
         d = only(parts(id, :Decision))
-        σ = Strategy(:Umbrella => DeterministicPolicy(:Umbrella, info_axes(id, d),
-                                                      action_axis(id, d),
-                                                      [:leave, :take, :take]))
+        σ = Strategy(
+            :Umbrella => DeterministicPolicy(
+                :Umbrella, info_axes(id, d),
+                action_axis(id, d),
+                [:leave, :take, :take]
+            )
+        )
         point = Strategy(:Umbrella => StochasticPolicy(:Umbrella, policy_kernel(σ[:Umbrella])))
         @test interpret(B, ks, us, point) ≈ interpret(B, ks, us, σ)
     end
@@ -58,25 +66,31 @@ end
             n >= 3 || continue
             k1 = rand(rng, 2:(n - 1))
             P, M, S = random_pieces(spec, [k1, rand(rng, (k1 + 1):n)])
-            lim = (; no_forgetting=false)
+            lim = (; no_forgetting = false)
             whole3 = foldl((f, g) -> compose(f, g; lim...), [P, M, S])
             ks3, us3 = spec.kernels, spec.utilities
             β = random_behaviour(rng, apex(whole3))
             r = interpret(whole3, ks3, us3, β)
             @test closed_ok(r, oracle(whole3, ks3, us3, β))
-            @test compose(interpret(P, ks3, us3, β), interpret(M, ks3, us3, β),
-                          interpret(S, ks3, us3, β)) ≈ r
+            @test compose(
+                interpret(P, ks3, us3, β), interpret(M, ks3, us3, β),
+                interpret(S, ks3, us3, β)
+            ) ≈ r
             # The middle component in context: a behavioural policy is never better than
             # the deterministic best response.
             ctx = component_contexts([P, M, S], ks3, us3, β; lim...)
-            @test contextual_value(M, ks3, us3, β; prior=ctx[2].prior,
-                                   continuation=ctx[2].continuation) <=
-                  contextual_optimize(M, ks3, us3; prior=ctx[2].prior,
-                                      continuation=ctx[2].continuation).expected_utility +
-                  1e-9
+            @test contextual_value(
+                M, ks3, us3, β; prior = ctx[2].prior,
+                continuation = ctx[2].continuation
+            ) <=
+                contextual_optimize(
+                M, ks3, us3; prior = ctx[2].prior,
+                continuation = ctx[2].continuation
+            ).expected_utility +
+                1.0e-9
             # Regrets of a behavioural strategy are nonnegative, and best responses lead to
             # a deterministic equilibrium.
-            @test all(>=(-1e-9), regrets([P, M, S], ks3, us3, β; lim...))
+            @test all(>=(-1.0e-9), regrets([P, M, S], ks3, us3, β; lim...))
             brd = best_response_dynamics([P, M, S], ks3, us3, β; lim...)
             @test brd.converged && all(diff(brd.values) .> 0)
             @test is_equilibrium([P, M, S], ks3, us3, brd.strategy; lim...)

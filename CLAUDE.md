@@ -450,7 +450,7 @@ workflow checks out the four sibling repositories beside this one.
 
 ## Style
 
-JuliaFormatter `yas`; docstrings on every exported name, which `test/test_docstrings.jl` enforces; the docs
+`Runic.jl`; docstrings on every exported name, which `test/test_docstrings.jl` enforces; the docs
 build is strict (no `warnonly`), so a docstring left out of the manual or a broken `@ref` fails it; typed
 exceptions with variable names in the message, following ADR 0013 and ADR 0015: they live in `src/errors.jl` and
 subtype `OpenInfluenceDiagramError <: BayesNetError`, invalid arguments and keywords raise `ArgumentError`,
