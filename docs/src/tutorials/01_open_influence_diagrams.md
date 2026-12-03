@@ -496,38 +496,34 @@ zoo.
 ## References
 
 ```@raw html
-<div id="refs" class="references csl-bib-body hanging-indent">
+<div id="refs" class="references csl-bib-body hanging-indent" style="margin-top: 0.75em;">
 ```
 
 ```@raw html
-<div id="ref-BaezCourser2020" class="csl-entry">
+<div id="ref-BaezCourser2020" class="csl-entry" style="padding-left: 2em; text-indent: -2em; margin-bottom: 0.75em; overflow-wrap: break-word;">
 ```
 
-Baez, John C., and Kenny Courser. 2020. “Structured Cospans.” *Theory
-and Applications of Categories* 35 (48): 1771–822.
-
-```@raw html
-</div>
-```
-
-```@raw html
-<div id="ref-Fong2012" class="csl-entry">
-```
-
-Fong, Brendan. 2012. *Causal Theories: A Categorical Perspective on
-Bayesian Networks*. <https://arxiv.org/abs/1301.6201>.
+Baez, John C., and Kenny Courser. 2020. “Structured Cospans.” *Theory and Applications of Categories* 35 (48): 1771–822.
 
 ```@raw html
 </div>
 ```
 
 ```@raw html
-<div id="ref-HowardMatheson2005" class="csl-entry">
+<div id="ref-Fong2012" class="csl-entry" style="padding-left: 2em; text-indent: -2em; margin-bottom: 0.75em; overflow-wrap: break-word;">
 ```
 
-Howard, Ronald A., and James E. Matheson. 2005. “Influence Diagrams.”
-*Decision Analysis* 2 (3): 127–43.
-<https://doi.org/10.1287/deca.1050.0020>.
+Fong, Brendan. 2012. *Causal Theories: A Categorical Perspective on Bayesian Networks*. <https://arxiv.org/abs/1301.6201>.
+
+```@raw html
+</div>
+```
+
+```@raw html
+<div id="ref-HowardMatheson2005" class="csl-entry" style="padding-left: 2em; text-indent: -2em; margin-bottom: 0.75em; overflow-wrap: break-word;">
+```
+
+Howard, Ronald A., and James E. Matheson. 2005. “Influence Diagrams.” *Decision Analysis* 2 (3): 127–43. <https://doi.org/10.1287/deca.1050.0020>.
 
 ```@raw html
 </div>

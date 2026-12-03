@@ -48,8 +48,7 @@ There are two components and three binary variables, with labels `no`
 and `yes`.
 
 - The **early** component generates a fair hidden bit `H` and holds an
-  action `A` that observes nothing. Taking the action (`A = yes`) costs
-  1.
+  action `A` that observes nothing. Taking the action (`A = yes`) costs 1.
 - The **late** component holds an action `B` that observes `A` only. It
   earns 4 when the early action was taken, and 2 when `B` matches the
   hidden bit.
@@ -348,16 +347,14 @@ an explicit prior and continuation.
 ## References
 
 ```@raw html
-<div id="refs" class="references csl-bib-body hanging-indent">
+<div id="refs" class="references csl-bib-body hanging-indent" style="margin-top: 0.75em;">
 ```
 
 ```@raw html
-<div id="ref-LauritzenNilsson2001" class="csl-entry">
+<div id="ref-LauritzenNilsson2001" class="csl-entry" style="padding-left: 2em; text-indent: -2em; margin-bottom: 0.75em; overflow-wrap: break-word;">
 ```
 
-Lauritzen, Steffen L., and Dennis Nilsson. 2001. “Representing and
-Solving Decision Problems with Limited Information.” *Management
-Science* 47 (9): 1235–51. <https://doi.org/10.1287/mnsc.47.9.1235.9779>.
+Lauritzen, Steffen L., and Dennis Nilsson. 2001. “Representing and Solving Decision Problems with Limited Information.” *Management Science* 47 (9): 1235–51. <https://doi.org/10.1287/mnsc.47.9.1235.9779>.
 
 ```@raw html
 </div>

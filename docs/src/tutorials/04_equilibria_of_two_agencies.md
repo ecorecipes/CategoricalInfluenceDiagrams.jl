@@ -333,29 +333,24 @@ alone, and where separate revision settles.
 ## References
 
 ```@raw html
-<div id="refs" class="references csl-bib-body hanging-indent">
+<div id="refs" class="references csl-bib-body hanging-indent" style="margin-top: 0.75em;">
 ```
 
 ```@raw html
-<div id="ref-Ghani2018" class="csl-entry">
+<div id="ref-Ghani2018" class="csl-entry" style="padding-left: 2em; text-indent: -2em; margin-bottom: 0.75em; overflow-wrap: break-word;">
 ```
 
-Ghani, Neil, Jules Hedges, Viktor Winschel, and Philipp Zahn. 2018.
-“Compositional Game Theory.” *Proceedings of the 33rd Annual ACM/IEEE
-Symposium on Logic in Computer Science (LICS 2018)*, 472–81.
-<https://doi.org/10.1145/3209108.3209165>.
+Ghani, Neil, Jules Hedges, Viktor Winschel, and Philipp Zahn. 2018. “Compositional Game Theory.” *Proceedings of the 33rd Annual ACM/IEEE Symposium on Logic in Computer Science (LICS 2018)*, 472–81. <https://doi.org/10.1145/3209108.3209165>.
 
 ```@raw html
 </div>
 ```
 
 ```@raw html
-<div id="ref-LauritzenNilsson2001" class="csl-entry">
+<div id="ref-LauritzenNilsson2001" class="csl-entry" style="padding-left: 2em; text-indent: -2em; margin-bottom: 0.75em; overflow-wrap: break-word;">
 ```
 
-Lauritzen, Steffen L., and Dennis Nilsson. 2001. “Representing and
-Solving Decision Problems with Limited Information.” *Management
-Science* 47 (9): 1235–51. <https://doi.org/10.1287/mnsc.47.9.1235.9779>.
+Lauritzen, Steffen L., and Dennis Nilsson. 2001. “Representing and Solving Decision Problems with Limited Information.” *Management Science* 47 (9): 1235–51. <https://doi.org/10.1287/mnsc.47.9.1235.9779>.
 
 ```@raw html
 </div>
