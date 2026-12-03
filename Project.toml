@@ -1,6 +1,6 @@
 name = "CategoricalInfluenceDiagrams"
 uuid = "50ddae4b-1815-42e3-91f0-2e911b0f75ff"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Simon Frost"]
 
 [deps]
