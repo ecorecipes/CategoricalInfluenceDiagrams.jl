@@ -84,7 +84,7 @@ which stays free of Catlab. The design is the workspace's ADR 0018,
 - Behavioural strategies (ADR 0022): a `StochasticPolicy` draws a decision's action from a
   table given its information; `interpret` and every function built on it take them.
   `contextual_optimize` searches deterministic strategies, which suffice when every decision
-  has its own policy (Kuhn's theorem, proved in Lean for open influence diagrams, with and
+  has its own policy (pure-strategy sufficiency — expected utility is multilinear in independent policies, proved in Lean for open influence diagrams, with and
   without evidence); decisions that share a name share a policy, and then randomising can
   help (the absent-minded driver), so `contextual_optimize` refuses shared names.
 - Shared policies (ADR 0024): along a chain, `shared` ties decisions of different components
@@ -152,7 +152,7 @@ tensor of games (exact for product priors; for correlated priors no context of o
 suffices) and perfect equilibria. The three after them are about evidence (ADR 0021): the
 evidence-weighted interpretation is proved functorial for serial composition and tensor,
 and the binary64 rules of `conditional_value` are Julia's. The last four are about
-behavioural strategies (ADR 0022). Of the last seven, the first is Kuhn's theorem for the
+behavioural strategies (ADR 0022). Of the last seven, the first is pure-strategy sufficiency (in Lean module `Kuhn`) for the
 syntax (ADR 0022), the second makes the semantics a functor on diagrams up to isomorphism
 (ADR 0025), the next two are about shared policies (ADR 0024), the fifth is about colimit
 certificates (ADR 0025), which check the composite's structure as Catlab's cocone and give

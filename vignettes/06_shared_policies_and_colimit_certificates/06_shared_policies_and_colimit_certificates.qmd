@@ -96,7 +96,7 @@ nothing # hide
 
 ## With a rule each year
 
-If each season had its own rule, deterministic rules would suffice (Kuhn's theorem, proved
+If each season had its own rule, deterministic rules would suffice (pure-strategy sufficiency — expected utility is multilinear in independent policies, proved
 in the Lean module `Kuhn`), and the closed composite can be optimised directly. The
 diagram forgets, since `Burn2` does not know `Burn1`, so the exhaustive search solves it.
 

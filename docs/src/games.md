@@ -121,5 +121,5 @@ policy_regrets(chain, kernels, utilities, s.strategy; shared = [[:X1, :X2]])
 ```
 
 The first-order condition is necessary at an optimum, not sufficient. When every decision has
-its own policy, deterministic strategies suffice (Kuhn's theorem, proved in the Lean module
+its own policy, deterministic strategies suffice (pure-strategy sufficiency by multilinearity of expected utility in independent policies, proved in the Lean module
 `Kuhn` for open influence diagrams), and `optimize` on the closed composite finds the optimum.

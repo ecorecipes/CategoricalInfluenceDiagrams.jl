@@ -101,7 +101,7 @@ Catlab out of the model layer (ADR 0009).
 - **Behavioural strategies** (ADR 0022). A `StochasticPolicy` draws a decision's action
   from a table given its information, and every function that takes a strategy takes one.
   Searches stay over deterministic strategies, which suffice when every decision has its
-  own policy (with or without evidence; Kuhn's theorem, proved in Lean); decisions that share
+  own policy (with or without evidence; pure-strategy sufficiency by multilinearity of expected utility in independent policies, proved in Lean); decisions that share
   a name share a policy, and then randomising can help, as in the absent-minded driver, so
   `contextual_optimize` refuses shared names.
 - **Shared policies** (ADR 0024). Along a chain, `shared` ties decisions of different
@@ -125,7 +125,7 @@ reward-kernel category and its symmetric monoidal structure, the functoriality o
 fixed-strategy interpretation under serial composition and tensor, the contextual
 identity, the two obstructions of the research bundle, lenses and open-game equilibria
 (ADR 0020), the composition of evidence (ADR 0021), behavioural strategies with the value
-of randomising and Kuhn's theorem for the syntax (ADR 0022), the first-order condition for
+of randomising and pure-strategy sufficiency for the syntax (ADR 0022; Lean module `Kuhn`), the first-order condition for
 shared policies (ADR 0024), and the semantics as a braided strong monoidal functor on the
 symmetric monoidal category of diagrams up to isomorphism (ADR 0025). Its checker for reward
 certificates ties Julia's `interpret` of a recorded diagram to that interpretation, cell
