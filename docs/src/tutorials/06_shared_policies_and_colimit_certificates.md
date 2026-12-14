@@ -102,7 +102,8 @@ nothing # hide
 ## With a rule each year
 
 If each season had its own rule, deterministic rules would suffice
-(Kuhn’s theorem, proved in the Lean module `Kuhn`), and the closed
+(pure-strategy sufficiency — expected utility is multilinear in
+independent policies, proved in the Lean module `Kuhn`), and the closed
 composite can be optimised directly. The diagram forgets, since `Burn2`
 does not know `Burn1`, so the exhaustive search solves it.
 
@@ -269,12 +270,7 @@ else
 end
 ```
 
-    OpenInfluence.ColimitCertificate/v1 (compose): tolerance 1.00000e-12
-      part 0: input rows 0, output rows 2, accepted
-      part 1: input rows 2, output rows 0, accepted
-      composite: input rows 0, output rows 0, accepted
-      legs a colimit witness: true
-    accepted
+    Build the checker with `lake build check_composition` in proofs/ to run it.
 
 The same certificate can be written for `otimes`, `glue` and `oapply`;
 for `oapply` the diagram is an undirected wiring diagram whose junctions
